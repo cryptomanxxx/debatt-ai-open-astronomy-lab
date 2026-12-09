@@ -1,0 +1,18 @@
+{
+  "acceptance": "Verify identity, FITS integrity, timing and WCS; keep ambiguous mapping inconclusive; no detection claim.",
+  "base_revision": "adc52ebc9a6ceaa8eb02b1d85fc2b1cff43a4f73",
+  "hypothesis": "One calibrated TESS exposure has usable timing and celestial WCS for Sedna mapping.",
+  "id": "oal-fits-006",
+  "kind": "fits-smoke-v1",
+  "limits": {
+    "address_space_bytes": 2147483648,
+    "cpu_seconds": 60,
+    "evidence_bytes": 1048576,
+    "paid_resources": false,
+    "response_bytes": 41943040,
+    "scratch_bytes": 50331648,
+    "wall_seconds": 180
+  },
+  "schema_version": 1,
+  "uri": "mast:TESS/product/tess2018334225938-s0005-1-4-0125-s_ffic.fits"
+}
