@@ -40,23 +40,38 @@
     {
       "id": "experiment-queue",
       "milestone": "OAL-007",
-      "status": "ready",
+      "status": "implemented",
       "depends_on": [],
       "evidence": [
         "src/astronomy_lab/experiment_queue.py",
         "tests/test_experiment_queue.py",
-        "research/queue/README.md"
+        "research/queue/README.md",
+        "src/astronomy_lab/queue_runtime.py",
+        "src/astronomy_lab/queue_dispatch.py",
+        ".github/workflows/queue-experiment.yml",
+        "scripts/archive_queue.py"
       ],
       "acceptance": "Admission validation plus enforced single-flight execution, immutable request identity, owner approval, resource limits and offline tests"
     },
     {
+      "id": "pilot-preflight",
+      "milestone": "OAL-007",
+      "status": "ready",
+      "depends_on": [],
+      "evidence": [],
+      "acceptance": "Verify claim tag protection, offline OS limit enforcement, current runner quota and Dot branch/PR capability; obtain explicit experiment approval before live execution"
+    },
+    {
       "id": "dot-protocol",
       "milestone": "OAL-007",
-      "status": "planned",
+      "status": "implemented",
       "depends_on": [
         "experiment-queue"
       ],
-      "evidence": [],
+      "evidence": [
+        "research/DOT_PROTOCOL.md",
+        "AGENTS.md"
+      ],
       "acceptance": "Document agent entry point, task ownership, review and recovery protocol"
     },
     {
@@ -65,7 +80,8 @@
       "status": "planned",
       "depends_on": [
         "dot-protocol",
-        "archive-event"
+        "archive-event",
+        "pilot-preflight"
       ],
       "evidence": [],
       "acceptance": "Verify an authorized end-to-end agent run, including archival, without manual dispatch or artifact ID copying"
@@ -119,6 +135,8 @@
     "Large FITS archival not supported",
     "Interrupted runs with invalid manifests require recovery",
     "Dot dispatch and Codex task creation not verified",
-    "Queue admission validator implemented; execution and runtime enforcement pending"
+    "Queue dispatcher, durable claim and archive routing implemented but not live verified",
+    "Claim tag protection and offline OS limit verification pending",
+    "Dot background autonomy and write capability require practical verification"
   ]
 }
