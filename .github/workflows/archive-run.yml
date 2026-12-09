@@ -1,0 +1,45 @@
+name: Astronomy archive metadata run
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Completed metadata probe artifact ID
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate and preserve selected artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]{0,18}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/metadata.json"
+          jq -e --arg id "$ARTIFACT_ID" --argjson repo "$REPOSITORY_ID" '(.id|tostring)==$id and .expired==false and .size_in_bytes>0 and .size_in_bytes<=1048576 and .workflow_run.repository_id==$repo and .workflow_run.head_repository_id==$repo and .workflow_run.head_branch=="main" and (.digest|test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/metadata.json"
+          run_id=$(jq -er '.workflow_run.id|tostring' "$RUNNER_TEMP/metadata.json")
+          [[ "$run_id" =~ ^[1-9][0-9]{0,18}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" | jq -e '.status=="completed" and .event=="workflow_dispatch" and .path==".github/workflows/live-probe.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" | head -c 1048577 > "$RUNNER_TEMP/original.zip"
+          python scripts/archive_run.py "$RUNNER_TEMP/metadata.json" "$RUNNER_TEMP/original.zip" "$REPOSITORY_ID"
+          branch="archive/run-$run_id-$ARTIFACT_ID"
+          git switch -c "$branch"
+          git add "research/archive/run-$run_id-$ARTIFACT_ID"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Archive metadata run $run_id"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title "Archive metadata run $run_id" --body 'Verified metadata probe archive. Owner approval required; no automatic merge.'
