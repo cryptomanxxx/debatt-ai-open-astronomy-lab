@@ -12,4 +12,4 @@ Remaining gates:
 - Obtain explicit owner approval of a single bounded live experiment after preflight. No live queue JSON is included here.
 - Test automatic archival and actual between-conversation work separately.
 
-Suggested Dot handoff: read AGENTS.md and research/DOT_PROTOCOL.md on main, review this preflight and current CI, and create one harmless documentation-only PR recording your own observed tool capabilities and next eligible task. Do not merge or start experiments, schedules, or paid work. Report actual PR URL and limitations. This is a proposed test, not an activated Dot task.
+Suggested Dot handoff: read AGENTS.md and research/DOT_PROTOCOL.md on main, review this preflight and current CI, and create one harmless documentation-only PR recording your own observed tool capabilities and next eligible task. If the documentation-only PR meets every standing mandate gate in AGENTS.md, merge it with an expected-head guard and verify Main CI. Do not start experiments, schedules, or paid work. Report actual PR URL and limitations. This is a proposed test, not an activated Dot task.
