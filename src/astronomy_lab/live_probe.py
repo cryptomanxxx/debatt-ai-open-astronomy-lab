@@ -19,9 +19,11 @@ QUERIES = {
     }), None),
     "mast": ("https://mast.stsci.edu/api/v0/invoke", urlencode({"request": json.dumps({
         "service": "Mast.Caom.Filtered", "format": "json", "pagesize": 5, "page": 1,
-        "params": {"columns": "obsid,obs_id,obs_collection,dataRights",
+        "params": {"columns": "obsid,obs_id,obs_collection,dataRights,dataproduct_type,t_min,t_max,s_region",
                    "filters": [{"paramName": "obs_collection", "values": ["TESS"]},
-                               {"paramName": "dataRights", "values": ["PUBLIC"]}]}
+                               {"paramName": "dataRights", "values": ["PUBLIC"]},
+                               {"paramName": "obs_id", "values": ["tess-s0005-1-4"]},
+                               {"paramName": "dataproduct_type", "values": ["image"]}]}
     })}).encode())
 }
 
@@ -40,7 +42,7 @@ def probe(output, *, opener=None, budget=BUDGET, source="both"):
     results["run"] = {
         "hypothesis": "Selected archives return usable metadata responses",
         "source": source,
-        "dataset": "Sedna 90377, 2018-11-15 to 2018-12-11; public TESS sample",
+        "dataset": "Sedna 90377, 2018-11-15 to 2018-12-11; public TESS Sector 5 camera 1 CCD 4 FFI metadata",
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "revision": os.environ.get("GITHUB_SHA", "local"),
         "dependency_record": "../dependencies.txt",
