@@ -58,13 +58,16 @@
       "milestone": "OAL-007",
       "status": "ready",
       "depends_on": [],
-      "evidence": [],
+      "evidence": [
+        "research/PILOT_PREFLIGHT.md",
+        "tests/test_queue_runtime_linux.py"
+      ],
       "acceptance": "Verify claim tag protection, offline OS limit enforcement, current runner quota and Dot branch/PR capability; obtain explicit experiment approval before live execution"
     },
     {
       "id": "dot-protocol",
       "milestone": "OAL-007",
-      "status": "implemented",
+      "status": "done",
       "depends_on": [
         "experiment-queue"
       ],
@@ -80,11 +83,10 @@
       "status": "planned",
       "depends_on": [
         "dot-protocol",
-        "archive-event",
         "pilot-preflight"
       ],
       "evidence": [],
-      "acceptance": "Verify an authorized end-to-end agent run, including archival, without manual dispatch or artifact ID copying"
+      "acceptance": "Verify an authorized end-to-end agent run, including archival, without manual dispatch or artifact ID copying; validate archive-event and experiment-queue as outcomes, not prerequisites."
     },
     {
       "id": "sedna-coverage",
