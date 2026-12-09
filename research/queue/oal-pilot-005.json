@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "oal-pilot-005",
+  "source": "products",
+  "hypothesis": "An owner-approved queue push can make one bounded MAST product-metadata probe for TESS sector 5, camera 1, CCD 4 (public observation group 61577643) and preserve its provenance without a manual dispatch.",
+  "acceptance": "A completed nonempty MAST metadata response for the fixed product group, plus one durable claim bound to the executed revision, one queue run and an automatic archive PR with a matching ZIP digest. A failed or partial response must be archived with its true outcome; no FITS data or astronomical detection is expected.",
+  "limits": {
+    "response_bytes": 131072,
+    "wall_seconds": 120,
+    "cpu_seconds": 30,
+    "address_space_bytes": 1073741824,
+    "output_file_bytes": 1048576,
+    "paid_resources": false
+  }
+}
