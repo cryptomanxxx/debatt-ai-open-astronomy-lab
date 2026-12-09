@@ -69,3 +69,15 @@ def test_partial_response_checksum(tmp_path):
     assert record["status"] == "failed"
     assert record["bytes"] == 7
     assert record["sha256"] == hashlib.sha256(b"partial").hexdigest()
+
+
+def test_mast_only(tmp_path):
+    opener = Mock()
+    opener.open.return_value = io.BytesIO(b'{"status":"COMPLETE","data":[1]}')
+    out = tmp_path / "run"
+    assert probe(out, opener=opener, source="mast")
+    opener.open.assert_called_once()
+    assert opener.open.call_args.kwargs["timeout"] == 45
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert "horizons" not in manifest
+    assert manifest["run"]["source"] == "mast"
