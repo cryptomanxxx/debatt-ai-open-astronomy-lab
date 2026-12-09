@@ -1,0 +1,71 @@
+import io
+import json
+from unittest.mock import Mock
+
+from astronomy_lab.live_probe import probe
+
+
+def test_probe(tmp_path):
+    opener = Mock()
+    opener.open.side_effect = [
+        io.BytesIO(b'{"result":"$$SOE data $$EOE"}'),
+        io.BytesIO(b'{"status":"COMPLETE","data":[{"obsid":1}]}')]
+    out = tmp_path / "run"
+    assert probe(out, opener=opener)
+    assert json.loads((out / "manifest.json").read_text())["mast"]["status"] == "response_received"
+
+
+def test_budget(tmp_path):
+    opener = Mock()
+    opener.open.return_value = io.BytesIO(b"x" * 100)
+    out = tmp_path / "run"
+    assert not probe(out, opener=opener, budget=10)
+    assert (out / "horizons.json").stat().st_size == 10
+    assert opener.open.call_count == 1
+
+
+def test_failure_continues(tmp_path):
+    opener = Mock()
+    opener.open.side_effect = [OSError("offline"), io.BytesIO(b'{"status":"COMPLETE","data":[1]}')]
+    assert not probe(tmp_path / "run", opener=opener)
+    assert opener.open.call_count == 2
+
+
+def test_manifest_before_network(tmp_path):
+    import hashlib
+
+    out = tmp_path / "run"
+    opener = Mock()
+    payload = b'{"result":"$$SOE data $$EOE"}'
+
+    def open_request(*args, **kwargs):
+        manifest = json.loads((out / "manifest.json").read_text())
+        assert manifest["run"]["limits"]["response_bytes"] == 5 * 1024**2
+        assert manifest["horizons"]["url"]
+        assert manifest["mast"]["request_body"]
+        return io.BytesIO(payload)
+
+    opener.open.side_effect = open_request
+    assert not probe(out, opener=opener)
+    manifest = json.loads((out / "manifest.json").read_text())
+    for name in ("horizons", "mast"):
+        assert manifest[name]["sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_partial_response_checksum(tmp_path):
+    import hashlib
+
+    class BrokenResponse(io.BytesIO):
+        def read(self, size=-1):
+            if self.tell():
+                raise OSError("connection lost")
+            return super().read(size)
+
+    opener = Mock()
+    opener.open.side_effect = [BrokenResponse(b"partial"), OSError("offline")]
+    out = tmp_path / "run"
+    assert not probe(out, opener=opener)
+    record = json.loads((out / "manifest.json").read_text())["horizons"]
+    assert record["status"] == "failed"
+    assert record["bytes"] == 7
+    assert record["sha256"] == hashlib.sha256(b"partial").hexdigest()

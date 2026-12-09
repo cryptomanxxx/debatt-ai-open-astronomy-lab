@@ -1,0 +1,27 @@
+name: Astronomy live metadata probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install .
+      - name: Run bounded metadata probe
+        run: |
+          mkdir -p probe-archive
+          python -m pip freeze > probe-archive/dependencies.txt
+          git rev-parse HEAD > probe-archive/revision.txt
+          timeout 120s python -m astronomy_lab.live_probe probe-archive/responses > probe-archive/run.log 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: astronomy-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: probe-archive/
+          retention-days: 30

@@ -1,0 +1,103 @@
+"""Metadata-only archive smoke test; run under an external wall-clock limit."""
+import json
+import hashlib
+import os
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import build_opener, Request
+from datetime import datetime, timezone
+
+from astronomy_lab.retrieval import NoRedirect
+
+BUDGET = 5 * 1024**2
+QUERIES = {
+    "horizons": ("https://ssd.jpl.nasa.gov/api/horizons.api?" + urlencode({
+        "format": "json", "COMMAND": "'90377;'", "CENTER": "'500@-95'",
+        "EPHEM_TYPE": "'OBSERVER'", "START_TIME": "'2018-11-15'",
+        "STOP_TIME": "'2018-12-11'", "STEP_SIZE": "'1 d'", "QUANTITIES": "'1'"
+    }), None),
+    "mast": ("https://mast.stsci.edu/api/v0/invoke", urlencode({"request": json.dumps({
+        "service": "Mast.Caom.Filtered", "format": "json", "pagesize": 5, "page": 1,
+        "params": {"columns": "obsid,obs_id,obs_collection,dataRights",
+                   "filters": [{"paramName": "obs_collection", "values": ["TESS"]},
+                               {"paramName": "dataRights", "values": ["PUBLIC"]}]}
+    })}).encode())
+}
+
+
+def probe(output, *, opener=None, budget=BUDGET):
+    output = Path(output)
+    output.mkdir(exist_ok=False)
+    opener = build_opener(NoRedirect()) if opener is None else opener
+    remaining = budget
+    results = {name: {"status": "pending", "bytes": 0, "url": url,
+                      "request_body": body.decode() if body else None}
+               for name, (url, body) in QUERIES.items()}
+    results["run"] = {
+        "hypothesis": "Both archives return usable metadata responses",
+        "dataset": "Sedna 90377, 2018-11-15 to 2018-12-11; public TESS sample",
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+        "revision": os.environ.get("GITHUB_SHA", "local"),
+        "dependency_record": "../dependencies.txt",
+        "limits": {"response_bytes": budget, "socket_seconds": 20,
+                   "workflow_probe_seconds": 120, "workflow_job_minutes": 10,
+                   "cpu": "one serial probe process", "paid_resources": False},
+        "criteria": "Horizons ephemeris markers and completed nonempty MAST response",
+    }
+
+    def persist():
+        temp = output / "manifest.tmp"
+        temp.write_text(json.dumps(results, indent=2))
+        temp.replace(output / "manifest.json")
+
+    persist()
+    for name, (url, body) in QUERIES.items():
+        record = results[name]
+        record.update(status="running", started_utc=datetime.now(timezone.utc).isoformat())
+        persist()
+        digest = hashlib.sha256()
+        response_path = output / (name + ".json")
+        try:
+            if remaining <= 0:
+                raise ValueError("Response budget exhausted")
+            request = Request(url, data=body)
+            with opener.open(request, timeout=20) as response:
+                with (output / (name + ".json")).open("xb") as stream:
+                    while remaining:
+                        chunk = response.read(min(65536, remaining))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                        record["bytes"] += len(chunk)
+                        stream.write(chunk)
+                        stream.flush()
+                        digest.update(chunk)
+                        record["sha256"] = digest.hexdigest()
+                        persist()
+                    else:
+                        raise ValueError("Response budget exhausted")
+            payload = json.loads((output / (name + ".json")).read_text())
+            if name == "horizons":
+                result = payload.get("result", "")
+                if payload.get("error") or "$$SOE" not in result or "$$EOE" not in result:
+                    raise ValueError("No Horizons ephemeris")
+            elif payload.get("status") != "COMPLETE" or not payload.get("data"):
+                raise ValueError("No completed MAST metadata response")
+            record["status"] = "response_received"
+        except Exception as exc:
+            record["error"] = str(exc)
+        finally:
+            if response_path.exists():
+                with response_path.open("rb") as stream:
+                    record["sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+                record["bytes"] = response_path.stat().st_size
+            if record["status"] == "running":
+                record["status"] = "failed"
+            record["finished_utc"] = datetime.now(timezone.utc).isoformat()
+            persist()
+    return all(results[name]["status"] == "response_received" for name in QUERIES)
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(0 if probe(sys.argv[1]) else 1)
