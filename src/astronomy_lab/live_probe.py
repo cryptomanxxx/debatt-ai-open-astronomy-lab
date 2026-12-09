@@ -74,7 +74,7 @@ def probe(output, *, opener=None, budget=BUDGET, source="both"):
             request = Request(url, data=body)
             # Retry only connection/open timeouts, never a partially read body.
             attempts = record["open_attempts"] = []
-            for index in range(2 if name == "mast" else 1):
+            for index in range(2 if name in ("mast", "products") else 1):
                 attempt = {"number": index + 1, "status": "running",
                            "started_utc": datetime.now(timezone.utc).isoformat()}
                 attempts.append(attempt)
@@ -87,7 +87,7 @@ def probe(output, *, opener=None, budget=BUDGET, source="both"):
                     persist()
                     timed_out = isinstance(exc, TimeoutError) or (
                         isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
-                    if name != "mast" or index != 0 or not timed_out:
+                    if name not in ("mast", "products") or index != 0 or not timed_out:
                         raise
                 else:
                     attempt.update(status="opened",
