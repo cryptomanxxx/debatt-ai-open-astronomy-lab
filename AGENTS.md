@@ -7,3 +7,5 @@ Before executing a run, record its hypothesis, dataset identifiers, code revisio
 Archive successful, failed and inconclusive runs with logs, provenance, checksums, software versions, resource usage and limitations. Do not invent observations or silently discard negative results. Label synthetic data clearly. Keep candidate detections separate from confirmed discoveries. Validate against known-object catalogs, artifacts and independent observations before external claims.
 
 Repo Autopilot integration is planned, not active. Agents must remain repository-scoped and use least privilege.
+
+For autonomous coordination follow research/DOT_PROTOCOL.md and reconcile research/STATE.json with current GitHub evidence. The protocol is subordinate to these rules and explicit owner authorization.
