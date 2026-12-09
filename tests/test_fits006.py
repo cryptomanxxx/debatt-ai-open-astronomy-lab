@@ -149,6 +149,8 @@ def test_real_supervision_kills_fake_stalled_worker(tmp_path, monkeypatch):
     root = tmp_path / "fake"
     mod = root / "src/astronomy_lab/fits006.py"
     mod.parent.mkdir(parents=True)
+    # Force a regular fake package to shadow even a site-installed production package.
+    (mod.parent / "__init__.py").write_text("")
     mod.write_text("import sys,time\nfrom pathlib import Path\n"
                    "w=Path(sys.argv[2])/'worker'; w.mkdir()\n"
                    "(w/'observation.partial').write_bytes(b'synthetic')\n"
@@ -235,3 +237,8 @@ def test_wrong_digest_prevents_publication(tmp_path, monkeypatch):
                                        "download_sha256": "0"*64})
     assert not list(result.iterdir())
     assert rec["status"] == "inconclusive" and not rec["published_raw"]
+
+def test_production_worker_cannot_use_unmounted_test_scratch(tmp_path, monkeypatch):
+    monkeypatch.setenv("OAL_FITS_CHILD", f.ID)
+    with pytest.raises(ValueError, match="mount"):
+        f.worker(tmp_path)

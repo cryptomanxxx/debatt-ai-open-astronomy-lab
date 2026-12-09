@@ -329,6 +329,8 @@ def execute(root, scratch, identity):
            "PYTHONPATH": str(root / "src"), "PYTHONDONTWRITEBYTECODE": "1",
            "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
            "OAL_FITS_CHILD": ID}
+    if "LD_LIBRARY_PATH" in os.environ:
+        env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     started = time.monotonic()
     ppid = os.getpid()
@@ -506,10 +508,16 @@ def isoscience(path, root):
 
 
 def worker(scratch):
-    from astronomy_lab.retrieval import retrieve
     ev, work, _ = worker_paths(scratch)
     if os.environ.get("OAL_FITS_CHILD") != ID:
         raise ValueError("Internal worker only")
+    ensure_scratch(scratch)
+    ident = decode(small_read(ev / "authorization.json"))
+    attempt = decode(small_read(ev / "worker-attempt.json"))
+    if (ident.get("id") != ID or ident.get("uri") != URI
+            or attempt.get("authorization") != ident):
+        raise ValueError("Missing or conflicting approved worker identity")
+    from astronomy_lab.retrieval import retrieve
     try:
         r = retrieve(URI, work / "observation.fits", PAYLOAD)
         if r["bytes"] != EXPECTED_BYTES:
