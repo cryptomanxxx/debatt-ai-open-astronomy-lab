@@ -13,6 +13,8 @@ jobs:
     if: github.actor_id == '48676920' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +25,7 @@ jobs:
           python-version: "3.11"
       - name: Validate and execute approved request
         env:
+          CLAIM_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
           PYTHONPATH: ${{ github.workspace }}/src
           PYTHONDONTWRITEBYTECODE: '1'
