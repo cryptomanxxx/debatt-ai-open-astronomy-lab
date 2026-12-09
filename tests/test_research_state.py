@@ -13,7 +13,12 @@ def test_checked_in_state():
     for task in state["tasks"]:
         for evidence in task["evidence"]:
             assert (root / evidence).is_file()
-    assert state["policy"]["owner_merge_required"] is True
+    assert state["policy"]["owner_merge_required"] is False
+    assert state["policy"]["excluded_changes_require_owner_approval"] is True
+    assert state["policy"]["live_run_requires_budget_and_approval"] is True
+    assert state["policy"]["require_current_head_ci_and_codex"] is True
+    assert state["policy"]["require_no_open_findings_or_threads"] is True
+    assert state["policy"]["require_expected_head_sha"] is True
     assert state["policy"]["paid_resources_authorized"] is False
 
 

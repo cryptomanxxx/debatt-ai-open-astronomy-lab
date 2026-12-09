@@ -5,11 +5,16 @@
   "roadmap": "research/ROADMAP.md",
   "governance": "AGENTS.md",
   "policy": {
-    "owner_merge_required": true,
+    "owner_merge_required": false,
     "paid_resources_authorized": false,
     "recurring_runs_authorized": false,
     "live_run_requires_budget_and_approval": true,
-    "max_concurrent_experiments": 1
+    "max_concurrent_experiments": 1,
+    "merge_authority": "standing_dot_development_and_verified_archive_only",
+    "excluded_changes_require_owner_approval": true,
+    "require_current_head_ci_and_codex": true,
+    "require_no_open_findings_or_threads": true,
+    "require_expected_head_sha": true
   },
   "tasks": [
     {
@@ -139,6 +144,7 @@
     "Dot dispatch and Codex task creation not verified",
     "Queue dispatcher, durable claim and archive routing implemented but not live verified",
     "Claim tag protection and offline OS limit verification pending",
-    "Dot background autonomy and write capability require practical verification"
+    "Dot background autonomy and write capability require practical verification",
+    "Standing development merge mandate is policy only; Dot's end-to-end PR/Codex/merge capability remains unverified"
   ]
 }
