@@ -55,3 +55,19 @@ def test_invalid_uri(tmp_path, uri):
     with pytest.raises(ValueError):
         retrieve(uri, tmp_path / "run" / "data.fits", 100, opener=opener)
     opener.open.assert_not_called()
+
+
+@pytest.mark.parametrize("with_length", [True, False])
+def test_truncated_data(tmp_path, with_length):
+    import numpy as np
+
+    buffer = io.BytesIO()
+    fits.PrimaryHDU(np.ones((100, 100), dtype=np.int16)).writeto(buffer)
+    payload = buffer.getvalue()[:2880]
+    headers = {"Content-Length": str(len(payload))} if with_length else {}
+    output = tmp_path / "run" / "data.fits"
+    with pytest.raises(ValueError, match="Truncated FITS data block"):
+        retrieve(URI, output, len(payload), opener=fake_opener(payload, headers))
+    assert not output.exists()
+    assert not output.with_suffix(".partial").exists()
+    assert json.loads((output.parent / "manifest.json").read_text())["status"] == "failed"
