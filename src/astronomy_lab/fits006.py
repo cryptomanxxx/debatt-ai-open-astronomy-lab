@@ -14,6 +14,7 @@ import os
 import platform
 import re
 import resource
+import selectors
 import signal
 import subprocess
 import sys
@@ -29,6 +30,7 @@ EXPECTED_BYTES = 35_547_840
 PAYLOAD = 40 * 1024**2
 SCRATCH = 48 * 1024**2
 EVIDENCE_CAP = 1024**2
+LOG_CAP = 64 * 1024
 WALL, CPU, MEMORY = 180, 60, 2 * 1024**3
 ZIP_SHA = "6f3c9702067bc672848026787c3584701e66f0d1960a4e2ceb2c2e91a6dcc5ed"
 HORIZONS_SHA = "c7bbfbebab1cff709810619a313c816980ca65cb11b9642a8861f99c667c64aa"
@@ -321,6 +323,46 @@ def worker_versions(ev):
                                                           if d.metadata.get("Name"))})
 
 
+def supervise(child, log_path, deadline):
+    marker = b"\n[worker log truncated]\n"
+    written = 0
+    truncated = False
+    timed_out = False
+    with log_path.open("xb") as log, selectors.DefaultSelector() as selector:
+        selector.register(child.stdout, selectors.EVENT_READ)
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0 or not selector.select(left):
+                timed_out = True
+                break
+            chunk = os.read(child.stdout.fileno(), 8192)
+            if not chunk:
+                break
+            room = LOG_CAP - len(marker) - written
+            if room > 0:
+                piece = chunk[:room]
+                log.write(piece)
+                written += len(piece)
+            if len(chunk) > room and not truncated:
+                log.write(marker)
+                truncated = True
+            log.flush()
+        if not timed_out:
+            try:
+                child.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                timed_out = True
+        if timed_out:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+        log.flush()
+        os.fsync(log.fileno())
+    return child.returncode, timed_out
+
+
 def execute(root, scratch, identity):
     ev, _, _ = worker_paths(scratch)
     proof(ev / "worker-attempt.json", {"started_utc": utcnow(), "authorization": identity})
@@ -337,22 +379,17 @@ def execute(root, scratch, identity):
     with subprocess.Popen([sys.executable, "-m", "astronomy_lab.fits006",
                            "worker", str(scratch)], cwd=root, env=env,
                           start_new_session=True, preexec_fn=lambda: limits(ppid),
-                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL) as child:
-        try:
-            code = child.wait(timeout=WALL)
-            outcome = decode(small_read(ev / "worker.json")) if (ev / "worker.json").is_file() else {}
-            if code != 0 or outcome.get("status") not in {"completed", "inconclusive"}:
-                outcome = {"status": "failed", "reason": outcome.get("reason", "Worker failed")}
-            else:
-                outcome["worker_verified"] = True
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(child.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            code = child.wait()
-            outcome = {"status": "timeout", "reason": "Scientific worker exceeded wall limit"}
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT) as child:
+        code, timed_out = supervise(child, ev / "worker.log", started + WALL)
+    if timed_out:
+        outcome = {"status": "timeout", "reason": "Scientific worker exceeded wall limit"}
+    else:
+        outcome = decode(small_read(ev / "worker.json")) if (ev / "worker.json").is_file() else {}
+        if code != 0 or outcome.get("status") not in {"completed", "inconclusive"}:
+            outcome = {"status": "failed", "reason": outcome.get("reason", "Worker failed")}
+        else:
+            outcome["worker_verified"] = True
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     outcome.update(returncode=code, finished_utc=utcnow(),
                    wall_seconds=round(time.monotonic() - started, 3),
@@ -542,7 +579,7 @@ def copy_worker_manifest(scratch):
 def bound_evidence(scratch):
     ev, _, _ = worker_paths(scratch)
     permitted = {"authorization.json", "versions.json", "worker-attempt.json",
-                 "worker.json", "terminal.json", "cleanup.json", "retrieval.json"}
+                 "worker.json", "worker.log", "terminal.json", "cleanup.json", "retrieval.json"}
     entries = list(ev.iterdir())
     if any(p.name not in permitted or p.is_symlink() or not p.is_file() for p in entries):
         raise ValueError("Unexpected evidence files")

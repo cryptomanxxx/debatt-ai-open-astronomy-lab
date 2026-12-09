@@ -242,3 +242,37 @@ def test_production_worker_cannot_use_unmounted_test_scratch(tmp_path, monkeypat
     monkeypatch.setenv("OAL_FITS_CHILD", f.ID)
     with pytest.raises(ValueError, match="mount"):
         f.worker(tmp_path)
+
+
+def test_supervisor_keeps_startup_error_without_worker_manifest(tmp_path):
+    root = tmp_path / "fake_startup"
+    mod = root / "src/astronomy_lab/fits006.py"
+    mod.parent.mkdir(parents=True)
+    (mod.parent / "__init__.py").write_text("")
+    mod.write_text("raise RuntimeError('synthetic startup fault')\n")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    ident = {"revision":"1"*40}
+    f.metadata_snapshot(scratch, ident)
+    result = f.execute(root, scratch, ident)
+    assert result["status"] == "failed"
+    assert "synthetic startup fault" in (scratch / "evidence/worker.log").read_text()
+    f.bound_evidence(scratch)
+
+
+def test_log_cap_keeps_a_marker_and_drains_excess(tmp_path, monkeypatch):
+    root = tmp_path / "fake_noisy"
+    mod = root / "src/astronomy_lab/fits006.py"
+    mod.parent.mkdir(parents=True)
+    (mod.parent / "__init__.py").write_text("")
+    mod.write_text("import sys\nprint('x'*200000)\nsys.exit(1)\n")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    ident = {"revision":"1"*40}
+    f.metadata_snapshot(scratch, ident)
+    monkeypatch.setattr(f, "LOG_CAP", 4096)
+    result = f.execute(root, scratch, ident)
+    log = (scratch / "evidence/worker.log").read_bytes()
+    assert result["status"] == "failed" and result["returncode"] == 1
+    assert len(log) == 4096 and log.endswith(b"[worker log truncated]\n")
+    f.bound_evidence(scratch)
