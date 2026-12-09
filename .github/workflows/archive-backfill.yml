@@ -1,0 +1,44 @@
+name: Astronomy archive backfill
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and verify fixed historical artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in 001:16271932552 002:16276348656 003:16279400302; do
+            experiment=${pair%:*}
+            artifact=${pair#*:}
+            destination="research/archive/experiment-$experiment/original.zip.b64"
+            test ! -e "$destination"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/$experiment.zip"
+            python scripts/archive_backfill.py "$experiment" "$RUNNER_TEMP/$experiment.zip"
+          done
+      - name: Publish archive review branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="archive/backfill-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$branch"
+          git add research/archive/experiment-{001,002,003}/original.zip.b64
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Preserve original experiment 001–003 archives'
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title 'Preserve original experiment 001–003 archives' --body 'Verified original ZIP digests and response integrity. No new research run. Owner review and CI required.'
