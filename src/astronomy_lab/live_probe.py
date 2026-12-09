@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import build_opener, Request
+from urllib.error import URLError
 from datetime import datetime, timezone
 
 from astronomy_lab.retrieval import NoRedirect
@@ -44,7 +45,7 @@ def probe(output, *, opener=None, budget=BUDGET, source="both"):
         "revision": os.environ.get("GITHUB_SHA", "local"),
         "dependency_record": "../dependencies.txt",
         "limits": {"response_bytes": budget, "socket_seconds": 45,
-                   "workflow_probe_seconds": 120, "workflow_job_minutes": 10,
+                   "workflow_probe_seconds": 120, "mast_open_attempts": 2, "workflow_job_minutes": 10,
                    "cpu": "one serial probe process", "paid_resources": False},
         "criteria": "Horizons ephemeris markers and completed nonempty MAST response",
     }
@@ -65,7 +66,29 @@ def probe(output, *, opener=None, budget=BUDGET, source="both"):
             if remaining <= 0:
                 raise ValueError("Response budget exhausted")
             request = Request(url, data=body)
-            with opener.open(request, timeout=45) as response:
+            # Retry only connection/open timeouts, never a partially read body.
+            attempts = record["open_attempts"] = []
+            for index in range(2 if name == "mast" else 1):
+                attempt = {"number": index + 1, "status": "running",
+                           "started_utc": datetime.now(timezone.utc).isoformat()}
+                attempts.append(attempt)
+                persist()
+                try:
+                    response = opener.open(request, timeout=45)
+                except Exception as exc:
+                    attempt.update(status="failed", error=str(exc),
+                                   finished_utc=datetime.now(timezone.utc).isoformat())
+                    persist()
+                    timed_out = isinstance(exc, TimeoutError) or (
+                        isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+                    if name != "mast" or index != 0 or not timed_out:
+                        raise
+                else:
+                    attempt.update(status="opened",
+                                   finished_utc=datetime.now(timezone.utc).isoformat())
+                    persist()
+                    break
+            with response:
                 with (output / (name + ".json")).open("xb") as stream:
                     while remaining:
                         chunk = response.read(min(65536, remaining))
