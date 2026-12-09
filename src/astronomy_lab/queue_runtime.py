@@ -4,6 +4,8 @@ The caller must establish authorization, durable identity and exclusive admissio
 This module is not a dispatcher.
 """
 import json
+from importlib import metadata
+import platform
 import os
 from pathlib import Path
 import resource
@@ -32,6 +34,22 @@ def verified_revision():
     return revision, root
 
 
+def software_versions():
+    """Record interpreter, platform and installed distribution versions without network."""
+    packages = sorted(
+        (dist.metadata["Name"], dist.version)
+        for dist in metadata.distributions()
+        if dist.metadata.get("Name")
+    )
+    return {
+        "python": sys.version,
+        "implementation": platform.python_implementation(),
+        "platform": platform.platform(),
+        "distributions": [{"name": name, "version": version}
+                          for name, version in packages],
+    }
+
+
 def execute(request_path, output, *, runner=subprocess.run):
     request = load_request(request_path)
     revision, root = verified_revision()
@@ -40,6 +58,10 @@ def execute(request_path, output, *, runner=subprocess.run):
     output.mkdir(exist_ok=False)
     (output / "revision.txt").write_text(revision + "\n")
     (output / "request.json").write_text(json.dumps(request, indent=2) + "\n")
+
+    versions = software_versions()
+    (output / "dependencies.txt").write_text(
+        json.dumps(versions, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
 
     def constrain():
         for key, kind in (("cpu_seconds", resource.RLIMIT_CPU),
