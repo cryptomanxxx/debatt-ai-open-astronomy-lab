@@ -42,8 +42,12 @@
       "milestone": "OAL-007",
       "status": "ready",
       "depends_on": [],
-      "evidence": [],
-      "acceptance": "Implement bounded, single-flight experiment queue with explicit approval and resource ceilings; offline tests"
+      "evidence": [
+        "src/astronomy_lab/experiment_queue.py",
+        "tests/test_experiment_queue.py",
+        "research/queue/README.md"
+      ],
+      "acceptance": "Admission validation plus enforced single-flight execution, immutable request identity, owner approval, resource limits and offline tests"
     },
     {
       "id": "dot-protocol",
@@ -114,6 +118,7 @@
     "No hard network byte quota",
     "Large FITS archival not supported",
     "Interrupted runs with invalid manifests require recovery",
-    "Dot dispatch and Codex task creation not verified"
+    "Dot dispatch and Codex task creation not verified",
+    "Queue admission validator implemented; execution and runtime enforcement pending"
   ]
 }
