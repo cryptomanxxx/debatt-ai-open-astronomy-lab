@@ -7,17 +7,38 @@ import json
 import os
 from pathlib import Path
 import resource
+import re
 import subprocess
 import sys
 
 from astronomy_lab.experiment_queue import load_request
 
 
+def verified_revision():
+    root = Path(__file__).resolve().parents[2]
+    revision = subprocess.check_output(
+        ["git", "-C", str(root), "rev-parse", "--verify", "HEAD^{commit}"],
+        text=True).strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Invalid executing revision")
+    status = subprocess.check_output(
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+        text=True)
+    if status.strip():
+        raise ValueError("Executing checkout is not clean")
+    expected = os.environ.get("GITHUB_SHA")
+    if expected is not None and expected != revision:
+        raise ValueError("Executing revision differs from GITHUB_SHA")
+    return revision, root
+
+
 def execute(request_path, output, *, runner=subprocess.run):
     request = load_request(request_path)
+    revision, root = verified_revision()
     limits = request["limits"]
     output = Path(output)
     output.mkdir(exist_ok=False)
+    (output / "revision.txt").write_text(revision + "\n")
     (output / "request.json").write_text(json.dumps(request, indent=2) + "\n")
 
     def constrain():
@@ -29,8 +50,9 @@ def execute(request_path, output, *, runner=subprocess.run):
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
     env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
-               MKL_NUM_THREADS="1")
-    result = {"id": request["id"], "status": "running"}
+               MKL_NUM_THREADS="1", GITHUB_SHA=revision,
+               PYTHONPATH=str(root / "src"))
+    result = {"id": request["id"], "status": "running", "revision": revision}
     record = output / "execution.json"
 
     def persist():
@@ -43,8 +65,8 @@ def execute(request_path, output, *, runner=subprocess.run):
         with (output / "run.log").open("xb") as log:
             completed = runner(
                 [sys.executable, "-m", "astronomy_lab.queue_runtime",
-                 "--worker", str(Path(request_path).resolve()), str(output / "responses")],
-                env=env, stdout=log, stderr=subprocess.STDOUT,
+                 "--worker", str(Path(request_path).resolve()), str((output / "responses").resolve())],
+                env=env, cwd=root, stdout=log, stderr=subprocess.STDOUT,
                 timeout=limits["wall_seconds"], preexec_fn=constrain,
                 check=False)
         result.update(status="completed" if completed.returncode == 0 else "failed",
