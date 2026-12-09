@@ -1,0 +1,626 @@
+{
+  "kind": "synthetic-only, no FITS, network, production integration, or paid resources",
+  "hypothesis": "A durable intent written before cleanup allows repeatable process-crash recovery without inventing evidence when intent is absent.",
+  "started_utc": "2026-12-09T18:01:42.134991+00:00",
+  "baseline_revision": "2f2f1828a4e706ffe41bc786bbd956503d218300",
+  "harness_sha256": "5625a1cb20cc95c492d04c2b3c60bab5890ca7d56b86a46837c1df0353ce705b",
+  "fixture_sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7",
+  "fixture_bytes": 32768,
+  "python": "3.12.16",
+  "system": "Linux",
+  "kernel": "6.18.64",
+  "limits": {
+    "cpu_seconds": 2,
+    "address_space_bytes": 268435456,
+    "file_bytes": 65536,
+    "core_bytes": 0,
+    "wall_alarm_seconds": 5
+  },
+  "cases": [
+    {
+      "scenario": "legacy",
+      "crash_point": "legacy_after_cleanup",
+      "expected_result": "inconclusive_missing_intent",
+      "recovery_result": "inconclusive_missing_intent",
+      "repeat_result": null,
+      "process": {
+        "signal": "SIGKILL",
+        "signal_number": 9,
+        "wall_seconds": 0.003056,
+        "child_cpu_seconds": 0.001902,
+        "child_peak_rss_kib": 7192
+      },
+      "before_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_crash": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "before_recovery": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_recovery": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "final_fits_exists": false
+    },
+    {
+      "scenario": "before_intent",
+      "crash_point": "before_intent",
+      "expected_result": "inconclusive_missing_intent",
+      "recovery_result": "inconclusive_missing_intent",
+      "repeat_result": null,
+      "process": {
+        "signal": "SIGKILL",
+        "signal_number": 9,
+        "wall_seconds": 0.001068,
+        "child_cpu_seconds": 0.00075,
+        "child_peak_rss_kib": 6936
+      },
+      "before_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "before_recovery": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_recovery": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "final_fits_exists": false
+    },
+    {
+      "scenario": "after_intent",
+      "crash_point": "after_intent",
+      "expected_result": "recovered_timeout",
+      "recovery_result": "recovered_timeout",
+      "repeat_result": "already_finalized",
+      "process": {
+        "signal": "SIGKILL",
+        "signal_number": 9,
+        "wall_seconds": 0.007192,
+        "child_cpu_seconds": 0.006715,
+        "child_peak_rss_kib": 7464
+      },
+      "before_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 189,
+          "sha256": "4f95093dd58b62ed6108587f4da190a2b24e9ffd9a0734b223f0c8f016ffb348",
+          "record": {
+            "case": "after_intent",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        }
+      },
+      "before_recovery": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 189,
+          "sha256": "4f95093dd58b62ed6108587f4da190a2b24e9ffd9a0734b223f0c8f016ffb348",
+          "record": {
+            "case": "after_intent",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        }
+      },
+      "after_recovery": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 189,
+          "sha256": "4f95093dd58b62ed6108587f4da190a2b24e9ffd9a0734b223f0c8f016ffb348",
+          "record": {
+            "case": "after_intent",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        },
+        "terminal.json": {
+          "bytes": 242,
+          "sha256": "0d8f8d91977610b444fffed03016c0e81f7ed2ae4b852602bb07fc2e74cfe8e3",
+          "record": {
+            "intent": {
+              "case": "after_intent",
+              "simulated_timeout": true,
+              "synthetic_partial": {
+                "bytes": 32768,
+                "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+              }
+            },
+            "status": "timeout"
+          }
+        }
+      },
+      "final_fits_exists": false
+    },
+    {
+      "scenario": "after_cleanup",
+      "crash_point": "after_cleanup",
+      "expected_result": "recovered_timeout",
+      "recovery_result": "recovered_timeout",
+      "repeat_result": "already_finalized",
+      "process": {
+        "signal": "SIGKILL",
+        "signal_number": 9,
+        "wall_seconds": 0.005255,
+        "child_cpu_seconds": 0.004652,
+        "child_peak_rss_kib": 7488
+      },
+      "before_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_crash": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 190,
+          "sha256": "e4476129923d413df734f2892726a2745204359a1ffed5c7ec8f45405e37da53",
+          "record": {
+            "case": "after_cleanup",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        }
+      },
+      "before_recovery": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 190,
+          "sha256": "e4476129923d413df734f2892726a2745204359a1ffed5c7ec8f45405e37da53",
+          "record": {
+            "case": "after_cleanup",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        }
+      },
+      "after_recovery": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 190,
+          "sha256": "e4476129923d413df734f2892726a2745204359a1ffed5c7ec8f45405e37da53",
+          "record": {
+            "case": "after_cleanup",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        },
+        "terminal.json": {
+          "bytes": 243,
+          "sha256": "83c7a14fd27854e3a1d12f2d5b126ea8fed53669f37ff5891254c9604de6a471",
+          "record": {
+            "intent": {
+              "case": "after_cleanup",
+              "simulated_timeout": true,
+              "synthetic_partial": {
+                "bytes": 32768,
+                "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+              }
+            },
+            "status": "timeout"
+          }
+        }
+      },
+      "final_fits_exists": false
+    },
+    {
+      "scenario": "after_publish",
+      "crash_point": "after_publish",
+      "expected_result": "already_finalized",
+      "recovery_result": "already_finalized",
+      "repeat_result": "already_finalized",
+      "process": {
+        "signal": "SIGKILL",
+        "signal_number": 9,
+        "wall_seconds": 0.004574,
+        "child_cpu_seconds": 0.002545,
+        "child_peak_rss_kib": 7492
+      },
+      "before_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_crash": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 190,
+          "sha256": "cacca863c4d5ec1f22bd80e7e74396aa955133e63642a4c5dab636c9c338dbbb",
+          "record": {
+            "case": "after_publish",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        },
+        "terminal.json": {
+          "bytes": 243,
+          "sha256": "65516c73a96da9f70da7c528c2cfe61eb333e0bfb671e430ffd5b6ae9f8710f1",
+          "record": {
+            "intent": {
+              "case": "after_publish",
+              "simulated_timeout": true,
+              "synthetic_partial": {
+                "bytes": 32768,
+                "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+              }
+            },
+            "status": "timeout"
+          }
+        }
+      },
+      "before_recovery": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 190,
+          "sha256": "cacca863c4d5ec1f22bd80e7e74396aa955133e63642a4c5dab636c9c338dbbb",
+          "record": {
+            "case": "after_publish",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        },
+        "terminal.json": {
+          "bytes": 243,
+          "sha256": "65516c73a96da9f70da7c528c2cfe61eb333e0bfb671e430ffd5b6ae9f8710f1",
+          "record": {
+            "intent": {
+              "case": "after_publish",
+              "simulated_timeout": true,
+              "synthetic_partial": {
+                "bytes": 32768,
+                "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+              }
+            },
+            "status": "timeout"
+          }
+        }
+      },
+      "after_recovery": {
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 190,
+          "sha256": "cacca863c4d5ec1f22bd80e7e74396aa955133e63642a4c5dab636c9c338dbbb",
+          "record": {
+            "case": "after_publish",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        },
+        "terminal.json": {
+          "bytes": 243,
+          "sha256": "65516c73a96da9f70da7c528c2cfe61eb333e0bfb671e430ffd5b6ae9f8710f1",
+          "record": {
+            "intent": {
+              "case": "after_publish",
+              "simulated_timeout": true,
+              "synthetic_partial": {
+                "bytes": 32768,
+                "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+              }
+            },
+            "status": "timeout"
+          }
+        }
+      },
+      "final_fits_exists": false
+    },
+    {
+      "scenario": "mismatch",
+      "crash_point": "after_intent",
+      "expected_result": "blocked_partial_mismatch",
+      "recovery_result": "blocked_partial_mismatch",
+      "repeat_result": null,
+      "process": {
+        "signal": "SIGKILL",
+        "signal_number": 9,
+        "wall_seconds": 0.005023,
+        "child_cpu_seconds": 0.004117,
+        "child_peak_rss_kib": 7508
+      },
+      "before_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        }
+      },
+      "after_crash": {
+        "mock.partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 185,
+          "sha256": "ae3077630397c8ec9fb97a1f525d3f4f9b53ffc18d5564c2bd3800902578bcee",
+          "record": {
+            "case": "mismatch",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        }
+      },
+      "before_recovery": {
+        "mock.partial": {
+          "bytes": 24,
+          "sha256": "82cc95237891073f741b18d01e5213ca332c4b62eb9de665e6c9e587a0206fc2"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 185,
+          "sha256": "ae3077630397c8ec9fb97a1f525d3f4f9b53ffc18d5564c2bd3800902578bcee",
+          "record": {
+            "case": "mismatch",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        }
+      },
+      "after_recovery": {
+        "mock.partial": {
+          "bytes": 24,
+          "sha256": "82cc95237891073f741b18d01e5213ca332c4b62eb9de665e6c9e587a0206fc2"
+        },
+        "worker.json": {
+          "bytes": 47,
+          "sha256": "823462b34000380115cc621ffaa5d746b97f6a9b6e5d099b2419cb6c5b771dcb",
+          "record": {
+            "status": "running",
+            "synthetic": true
+          }
+        },
+        "intent.json": {
+          "bytes": 185,
+          "sha256": "ae3077630397c8ec9fb97a1f525d3f4f9b53ffc18d5564c2bd3800902578bcee",
+          "record": {
+            "case": "mismatch",
+            "simulated_timeout": true,
+            "synthetic_partial": {
+              "bytes": 32768,
+              "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+            }
+          }
+        }
+      },
+      "final_fits_exists": false
+    }
+  ]
+}
