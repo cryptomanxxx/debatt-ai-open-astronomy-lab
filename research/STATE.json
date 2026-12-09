@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-09",
+  "repository": "cryptomanxxx/debatt-ai-open-astronomy-lab",
+  "roadmap": "research/ROADMAP.md",
+  "governance": "AGENTS.md",
+  "policy": {
+    "owner_merge_required": true,
+    "paid_resources_authorized": false,
+    "recurring_runs_authorized": false,
+    "live_run_requires_budget_and_approval": true,
+    "max_concurrent_experiments": 1
+  },
+  "tasks": [
+    {
+      "id": "archive-history",
+      "milestone": "OAL-003",
+      "status": "done",
+      "depends_on": [],
+      "evidence": [
+        "research/archive/experiment-001/original.zip.b64",
+        "research/archive/experiment-002/original.zip.b64",
+        "research/archive/experiment-003/original.zip.b64",
+        "research/archive/experiment-004/original.zip.b64"
+      ],
+      "acceptance": "Original archives preserved in main"
+    },
+    {
+      "id": "archive-event",
+      "milestone": "OAL-007",
+      "status": "implemented",
+      "depends_on": [
+        "archive-history"
+      ],
+      "evidence": [
+        ".github/workflows/archive-run.yml"
+      ],
+      "acceptance": "Observe a real metadata run automatically creating a verified archive PR"
+    },
+    {
+      "id": "experiment-queue",
+      "milestone": "OAL-007",
+      "status": "ready",
+      "depends_on": [],
+      "evidence": [],
+      "acceptance": "Implement bounded, single-flight experiment queue with explicit approval and resource ceilings; offline tests"
+    },
+    {
+      "id": "dot-protocol",
+      "milestone": "OAL-007",
+      "status": "planned",
+      "depends_on": [
+        "experiment-queue"
+      ],
+      "evidence": [],
+      "acceptance": "Document agent entry point, task ownership, review and recovery protocol"
+    },
+    {
+      "id": "autonomy-pilot",
+      "milestone": "OAL-007",
+      "status": "planned",
+      "depends_on": [
+        "dot-protocol",
+        "archive-event"
+      ],
+      "evidence": [],
+      "acceptance": "Verify an authorized end-to-end agent run, including archival, without manual dispatch or artifact ID copying"
+    },
+    {
+      "id": "sedna-coverage",
+      "milestone": "OAL-004",
+      "status": "planned",
+      "depends_on": [
+        "autonomy-pilot"
+      ],
+      "evidence": [],
+      "acceptance": "Compare archived ephemeris and observation footprint with explicit frame and time conventions"
+    },
+    {
+      "id": "fits-smoke-test",
+      "milestone": "OAL-004",
+      "status": "planned",
+      "depends_on": [
+        "sedna-coverage"
+      ],
+      "evidence": [],
+      "acceptance": "Approved bounded download of one public calibrated FITS file with checksum and provenance"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "001",
+      "outcome": "partial_failure",
+      "run_id": 48282466625
+    },
+    {
+      "id": "002",
+      "outcome": "success",
+      "run_id": 48290271307
+    },
+    {
+      "id": "003",
+      "outcome": "failure",
+      "run_id": 48291406729
+    },
+    {
+      "id": "004",
+      "outcome": "success",
+      "run_id": 48292601153
+    }
+  ],
+  "limitations": [
+    "Event-driven archival not yet live verified",
+    "No hard network byte quota",
+    "Large FITS archival not supported",
+    "Interrupted runs with invalid manifests require recovery",
+    "Dot dispatch and Codex task creation not verified"
+  ]
+}
