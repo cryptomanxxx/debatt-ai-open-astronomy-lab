@@ -59,15 +59,28 @@
       "acceptance": "Admission validation plus enforced single-flight execution, immutable request identity, owner approval, resource limits and offline tests"
     },
     {
+      "id": "dot-development-loop",
+      "milestone": "OAL-007",
+      "status": "done",
+      "depends_on": [
+        "dot-protocol"
+      ],
+      "evidence": [
+        "research/DOT_PREFLIGHT_EVIDENCE.md"
+      ],
+      "acceptance": "Dot creates a scoped PR, verifies exact-head GitHub CI and Codex clearance plus resolved threads and merge readiness, squash-merges under the mandate and verifies Main CI"
+    },
+    {
       "id": "pilot-preflight",
       "milestone": "OAL-007",
       "status": "ready",
       "depends_on": [],
       "evidence": [
         "research/PILOT_PREFLIGHT.md",
-        "tests/test_queue_runtime_linux.py"
+        "tests/test_queue_runtime_linux.py",
+        "research/DOT_PREFLIGHT_EVIDENCE.md"
       ],
-      "acceptance": "Verify claim tag protection, offline OS limit enforcement, current runner quota and Dot branch/PR capability; obtain explicit experiment approval before live execution"
+      "acceptance": "Confirm claim-tag protection and runner quota before live admission. Offline OS-limit CI and the Dot development path have separate reviewed evidence; live execution still requires explicit experiment approval."
     },
     {
       "id": "dot-protocol",
@@ -143,8 +156,8 @@
     "Interrupted runs with invalid manifests require recovery",
     "Dot dispatch and Codex task creation not verified",
     "Queue dispatcher, durable claim and archive routing implemented but not live verified",
-    "Claim tag protection and offline OS limit verification pending",
-    "Dot background autonomy and write capability require practical verification",
-    "Standing development merge mandate is policy only; Dot's end-to-end PR/Codex/merge capability remains unverified"
+    "Claim tag protection was not found in the repository ruleset list; runner quota remains unverified",
+    "Dot background development is not yet verified end to end",
+    "Dot development and guarded merge verified for a documentation-only change; live experiment and automated archival gates remain separate"
   ]
 }
