@@ -24,6 +24,10 @@ QUERIES = {
                                {"paramName": "dataRights", "values": ["PUBLIC"]},
                                {"paramName": "obs_id", "values": ["tess-s0005-1-4"]},
                                {"paramName": "dataproduct_type", "values": ["image"]}]}
+    })}).encode()),
+    "products": ("https://mast.stsci.edu/api/v0/invoke", urlencode({"request": json.dumps({
+        "service": "Mast.Caom.Products", "format": "json", "pagesize": 100, "page": 1,
+        "params": {"obsid": "61577643"}
     })}).encode())
 }
 
@@ -31,7 +35,7 @@ QUERIES = {
 def probe(output, *, opener=None, budget=BUDGET, source="both"):
     if source not in ("both", *QUERIES):
         raise ValueError("Unknown source")
-    queries = QUERIES if source == "both" else {source: QUERIES[source]}
+    queries = {name: QUERIES[name] for name in ("horizons", "mast")} if source == "both" else {source: QUERIES[source]}
     output = Path(output)
     output.mkdir(exist_ok=False)
     opener = build_opener(NoRedirect()) if opener is None else opener
@@ -42,14 +46,14 @@ def probe(output, *, opener=None, budget=BUDGET, source="both"):
     results["run"] = {
         "hypothesis": "Selected archives return usable metadata responses",
         "source": source,
-        "dataset": "Sedna 90377, 2018-11-15 to 2018-12-11; public TESS Sector 5 camera 1 CCD 4 FFI metadata",
+        "dataset": "MAST product group 61577643" if source == "products" else "Sedna 90377, 2018-11-15 to 2018-12-11; public TESS Sector 5 camera 1 CCD 4 FFI metadata",
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "revision": os.environ.get("GITHUB_SHA", "local"),
         "dependency_record": "../dependencies.txt",
         "limits": {"response_bytes": budget, "socket_seconds": 45,
                    "workflow_probe_seconds": 120, "mast_open_attempts": 2, "workflow_job_minutes": 10,
                    "cpu": "one serial probe process", "paid_resources": False},
-        "criteria": "Horizons ephemeris markers and completed nonempty MAST response",
+        "criteria": "Completed nonempty MAST product metadata response" if source == "products" else "Horizons ephemeris markers and completed nonempty MAST response",
     }
 
     def persist():
@@ -131,6 +135,6 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("output")
-    parser.add_argument("--source", choices=("both", "mast", "horizons"), default="both")
+    parser.add_argument("--source", choices=("both", "mast", "horizons", "products"), default="both")
     args = parser.parse_args()
     raise SystemExit(0 if probe(args.output, source=args.source) else 1)
