@@ -1,5 +1,7 @@
 import json
 import subprocess
+import pytest
+from astronomy_lab import queue_runtime
 
 from astronomy_lab.experiment_queue import LIMITS
 from astronomy_lab.queue_runtime import execute
@@ -13,11 +15,20 @@ def make_request(tmp_path):
     return p
 
 
+@pytest.fixture(autouse=True)
+def revision(monkeypatch, tmp_path):
+    monkeypatch.setattr(queue_runtime, 'verified_revision', lambda: ('a' * 40, tmp_path))
+
+
 def test_runtime_arguments(tmp_path):
     p = make_request(tmp_path)
 
     def fake(args, **kwargs):
         assert args[1:4] == ["-m", "astronomy_lab.queue_runtime", "--worker"]
+        assert (out / "revision.txt").read_text().strip() == "a" * 40
+        assert json.loads((out / "execution.json").read_text())["revision"] == "a" * 40
+        assert kwargs["env"]["GITHUB_SHA"] == "a" * 40
+        assert kwargs["cwd"] == tmp_path
         assert kwargs["timeout"] == 120
         assert callable(kwargs["preexec_fn"])
         assert kwargs["env"]["OPENBLAS_NUM_THREADS"] == "1"
@@ -37,3 +48,16 @@ def test_timeout_persisted(tmp_path):
     out = tmp_path / "run"
     assert execute(p, out, runner=fake)["status"] == "timeout"
     assert json.loads((out / "execution.json").read_text())["status"] == "timeout"
+
+
+def test_revision_failure_prevents_execution(tmp_path, monkeypatch):
+    p = make_request(tmp_path)
+    def fail():
+        raise ValueError("Unverified revision")
+    monkeypatch.setattr(queue_runtime, "verified_revision", fail)
+    def never(*args, **kwargs):
+        pytest.fail("worker must not start")
+    out = tmp_path / "run"
+    with pytest.raises(ValueError, match="Unverified revision"):
+        execute(p, out, runner=never)
+    assert not out.exists()
