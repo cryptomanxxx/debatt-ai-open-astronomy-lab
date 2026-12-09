@@ -127,3 +127,20 @@ def test_product_probe(tmp_path):
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["products"]["status"] == "response_received"
     assert "mast" not in manifest
+
+
+def test_product_timeout_retry(tmp_path):
+    opener = Mock()
+    opener.open.side_effect = [TimeoutError("timeout"), io.BytesIO(b'{"status":"COMPLETE","data":[1]}')]
+    out = tmp_path / "run"
+    assert probe(out, opener=opener, source="products")
+    record = json.loads((out / "manifest.json").read_text())["products"]
+    assert [a["status"] for a in record["open_attempts"]] == ["failed", "opened"]
+    assert opener.open.call_count == 2
+
+
+def test_product_retry_ceiling(tmp_path):
+    opener = Mock()
+    opener.open.side_effect = TimeoutError("timeout")
+    assert not probe(tmp_path / "run", opener=opener, source="products")
+    assert opener.open.call_count == 2
