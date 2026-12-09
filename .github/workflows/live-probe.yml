@@ -11,6 +11,7 @@ on:
           - mast
           - horizons
           - both
+          - products
 permissions:
   contents: read
 jobs:
