@@ -13,3 +13,11 @@ Snapshot: 2026-12-09. Baseline `4d35f4d7c18380fc4b5a310cb8864b9a4be2c57e`; [Main
 This documentation-only change is the development-path test. The PR's actual head, checks, review threads, merge outcome and post-merge CI are separate evidence and must be recorded only after they are observed. Do not promote the live pilot or queue/archival milestones based on this PR.
 
 **Next eligible work:** record the development-path outcome in the reviewed research state and continue offline preflight checks. Live queue admission remains blocked on claim-tag protection, confirmed runner quota, and explicit approval of the concrete experiment and limits.
+
+## First completed development cycle
+
+- Task ID: `pilot-preflight`. Agent: Dot, via the GitHub connector and Repo Autopilot. Baseline `4d35f4d7c18380fc4b5a310cb8864b9a4be2c57e`; [PR #29](https://github.com/cryptomanxxx/debatt-ai-open-astronomy-lab/pull/29); reviewed head `799f5028b2ff7d4cf179f040ec7cc2e09dbf75ab`.
+- [PR CI](https://github.com/cryptomanxxx/debatt-ai-open-astronomy-lab/actions/runs/48343043440) passed both required Python jobs. [Codex](https://github.com/cryptomanxxx/debatt-ai-open-astronomy-lab/pull/29#issuecomment-7557170978) completed review of the exact head with no findings, and GitHub had no unresolved threads and reported clean merge status. No findings were manufactured to test corrections.
+- Squash-merged with the expected-head guard into `9ea62c75b3bf839e172bdeb78dc5fcdc14798cda`. [Main CI](https://github.com/cryptomanxxx/debatt-ai-open-astronomy-lab/actions/runs/48343267671) succeeded on that revision.
+- No experiment run, claim, artifact or archive PR resulted from this change. Only ordinary PR and push CI ran; actual runner billing/usage was not measured. No additional resource was provisioned.
+- Next: verify claim-tag protection and runner quota before proposing a live request. The ruleset and spending settings remain outside the standing development mandate. The separate background and live queue/archival tests are not marked complete here.
