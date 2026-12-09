@@ -1,5 +1,9 @@
 name: Astronomy archive metadata run
 on:
+  workflow_run:
+    workflows: [Astronomy live metadata probe]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       artifact_id:
@@ -8,9 +12,16 @@ on:
         type: string
 permissions:
   contents: read
+concurrency:
+  group: archive-metadata-publication
+  cancel-in-progress: false
 jobs:
   archive:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.id == github.repository_id &&
+       github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -25,16 +36,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ inputs.artifact_id }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          EVENT_NAME: ${{ github.event_name }}
           REPOSITORY_ID: ${{ github.repository_id }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == workflow_run ]]; then
+            [[ "$SOURCE_RUN_ID" =~ ^[1-9][0-9]{0,18}$ && "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]{0,8}$ ]]
+            ARTIFACT_ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" | jq -ser --arg name "astronomy-probe-$SOURCE_RUN_ID-$SOURCE_ATTEMPT" '[.[].artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0].id|tostring else error("Expected exactly one probe artifact") end')
+          fi
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]{0,18}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/metadata.json"
           jq -e --arg id "$ARTIFACT_ID" --argjson repo "$REPOSITORY_ID" '(.id|tostring)==$id and .expired==false and .size_in_bytes>0 and .size_in_bytes<=1048576 and .workflow_run.repository_id==$repo and .workflow_run.head_repository_id==$repo and .workflow_run.head_branch=="main" and (.digest|test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/metadata.json"
           run_id=$(jq -er '.workflow_run.id|tostring' "$RUNNER_TEMP/metadata.json")
           [[ "$run_id" =~ ^[1-9][0-9]{0,18}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" | jq -e '.status=="completed" and .event=="workflow_dispatch" and .path==".github/workflows/live-probe.yml"'
+          if [[ "$EVENT_NAME" == workflow_run ]]; then
+            test "$run_id" = "$SOURCE_RUN_ID"
+          fi
+          branch="archive/run-$run_id-$ARTIFACT_ID"
+          folder="research/archive/run-$run_id-$ARTIFACT_ID"
+          if [[ -f "$folder/original.zip.b64" ]]; then
+            echo "Archive already present on main; no duplicate publication."
+            exit 0
+          fi
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            echo "Archive branch already exists; inspect existing PR or recover publication manually."
+            exit 1
+          else
+            status=$?
+            test "$status" = 2
+          fi
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" | head -c 1048577 > "$RUNNER_TEMP/original.zip"
           python scripts/archive_run.py "$RUNNER_TEMP/metadata.json" "$RUNNER_TEMP/original.zip" "$REPOSITORY_ID"
           branch="archive/run-$run_id-$ARTIFACT_ID"
