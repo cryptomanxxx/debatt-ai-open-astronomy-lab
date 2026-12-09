@@ -52,10 +52,14 @@ def retrieve(uri, destination, max_bytes, *, opener=None):
                     record["bytes"] += len(chunk)
             if length is not None and record["bytes"] != int(length):
                 raise ValueError("Incomplete download")
-        with fits.open(partial, memmap=True) as hdus:
+        with fits.open(partial, memmap=True, lazy_load_hdus=False) as hdus:
             hdus.verify("exception")
             if not hdus or hdus[0].header.get("SIMPLE") is not True:
                 raise ValueError("Invalid FITS primary header")
+            for hdu in hdus:
+                info = hdu.fileinfo()
+                if info is None or info["datLoc"] + info["datSpan"] > record["bytes"]:
+                    raise ValueError("Truncated FITS data block")
         partial.rename(destination)
         record.update(status="completed", sha256=digest.hexdigest(), file=destination.name)
     except Exception as exc:
