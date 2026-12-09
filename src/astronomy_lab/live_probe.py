@@ -8,7 +8,12 @@ from urllib.request import build_opener, Request
 from urllib.error import URLError
 from datetime import datetime, timezone
 
-from astronomy_lab.retrieval import NoRedirect
+from urllib.request import HTTPRedirectHandler
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Unexpected archive redirect")
 
 BUDGET = 5 * 1024**2
 QUERIES = {
