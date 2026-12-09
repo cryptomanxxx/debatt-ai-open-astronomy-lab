@@ -81,3 +81,19 @@ def test_mast_only(tmp_path):
     manifest = json.loads((out / "manifest.json").read_text())
     assert "horizons" not in manifest
     assert manifest["run"]["source"] == "mast"
+
+
+def test_mast_open_timeout_retry(tmp_path):
+    opener = Mock()
+    opener.open.side_effect = [TimeoutError("timeout"), io.BytesIO(b'{"status":"COMPLETE","data":[1]}')]
+    out = tmp_path / "run"
+    assert probe(out, opener=opener, source="mast")
+    attempts = json.loads((out / "manifest.json").read_text())["mast"]["open_attempts"]
+    assert [a["status"] for a in attempts] == ["failed", "opened"]
+
+
+def test_mast_retry_ceiling(tmp_path):
+    opener = Mock()
+    opener.open.side_effect = TimeoutError("timeout")
+    assert not probe(tmp_path / "run", opener=opener, source="mast")
+    assert opener.open.call_count == 2
