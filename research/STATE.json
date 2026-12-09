@@ -113,23 +113,39 @@
     {
       "id": "sedna-coverage",
       "milestone": "OAL-004",
-      "status": "ready",
+      "status": "done",
       "depends_on": [
         "autonomy-pilot"
       ],
       "evidence": [
         "research/SEDNA_SECTOR5.md",
         "research/archive/experiment-001/README.md",
-        "research/archive/experiment-002/README.md"
+        "research/archive/experiment-002/README.md",
+        "research/SEDNA_COVERAGE_PREFLIGHT.md"
       ],
       "acceptance": "Compare archived ephemeris and observation footprint with explicit frame and time conventions"
+    },
+    {
+      "id": "fits-input-preflight",
+      "milestone": "OAL-004",
+      "status": "ready",
+      "depends_on": [
+        "sedna-coverage"
+      ],
+      "evidence": [
+        "research/SEDNA_COVERAGE_PREFLIGHT.md",
+        "research/archive/experiment-004/README.md",
+        "research/FITS_RETRIEVAL.md"
+      ],
+      "acceptance": "Offline reconcile an exact calibrated FFI product, target time coverage and public rights; document the proposed bounded FITS smoke test before requesting approval."
     },
     {
       "id": "fits-smoke-test",
       "milestone": "OAL-004",
       "status": "planned",
       "depends_on": [
-        "sedna-coverage"
+        "sedna-coverage",
+        "fits-input-preflight"
       ],
       "evidence": [],
       "acceptance": "Approved bounded download of one public calibrated FITS file with checksum and provenance"
