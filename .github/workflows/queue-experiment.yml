@@ -2,7 +2,9 @@ name: Astronomy approved queue experiment
 on:
   push:
     branches: [main]
-    paths: ['research/queue/*.json']
+    paths:
+      - 'research/queue/*.json'
+      - '!research/queue/oal-fits-006.json'
 permissions:
   contents: read
 concurrency:
