@@ -1,0 +1,37 @@
+name: Astronomy approved queue experiment
+on:
+  push:
+    branches: [main]
+    paths: ['research/queue/*.json']
+permissions:
+  contents: read
+concurrency:
+  group: astronomy-live-experiment
+  cancel-in-progress: false
+jobs:
+  execute:
+    if: github.actor_id == '48676920' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate and execute approved request
+        env:
+          BEFORE: ${{ github.event.before }}
+          PYTHONPATH: ${{ github.workspace }}/src
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          python -m astronomy_lab.queue_dispatch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: astronomy-queue-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/queue-evidence/
+          retention-days: 30
