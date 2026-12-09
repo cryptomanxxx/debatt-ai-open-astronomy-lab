@@ -34,5 +34,31 @@ if __name__ == "__main__":
     path, request = select(os.environ["BEFORE"], os.environ["GITHUB_SHA"], Path.cwd())
     if os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
         raise SystemExit("Replays require a new approved request")
+    # Atomic create-only remote ref: never update or delete an existing claim.
+    # A failed or ambiguous API call must prevent execution.
+    import json
+    from urllib.request import Request
+    repository = os.environ["GITHUB_REPOSITORY"]
+    if repository != "cryptomanxxx/debatt-ai-open-astronomy-lab":
+        raise SystemExit("Unexpected repository")
+    claim = "refs/tags/oal-claim/" + request["id"]
+    payload = json.dumps({"ref": claim, "sha": os.environ["GITHUB_SHA"]}).encode()
+    api_request = Request(
+        "https://api.github.com/repos/" + repository + "/git/refs",
+        data=payload, method="POST",
+        headers={"Authorization": "Bearer " + os.environ["CLAIM_TOKEN"],
+                 "Accept": "application/vnd.github+json",
+                 "X-GitHub-Api-Version": "2022-11-28",
+                 "Content-Type": "application/json"})
+    from astronomy_lab.live_probe import NoRedirect
+    from urllib.request import build_opener
+    with build_opener(NoRedirect()).open(api_request, timeout=20) as response:
+        if response.status != 201:
+            raise RuntimeError("Claim not created")
+        receipt = json.loads(response.read(65536))
+        if receipt.get("ref") != claim or receipt.get("object", {}).get("sha") != os.environ["GITHUB_SHA"]:
+            raise RuntimeError("Claim receipt mismatch")
+    # Do not expose the write token to the scientific worker.
+    del os.environ["CLAIM_TOKEN"]
     result = execute(path, Path(os.environ["RUNNER_TEMP"]) / "queue-evidence")
     raise SystemExit(0 if result["status"] == "completed" else 1)
