@@ -109,3 +109,21 @@ def test_mast_sector5_request():
                        "obs_id": ["tess-s0005-1-4"], "dataproduct_type": ["image"]}
     assert request["pagesize"] == 5
     assert request["page"] == 1
+
+
+def test_product_probe(tmp_path):
+    from urllib.parse import parse_qs
+    from astronomy_lab.live_probe import QUERIES
+    request = json.loads(parse_qs(QUERIES["products"][1].decode())["request"][0])
+    assert request["service"] == "Mast.Caom.Products"
+    assert request["params"] == {"obsid": "61577643"}
+    assert request["page"] == 1
+    assert request["pagesize"] == 100
+    opener = Mock()
+    opener.open.return_value = io.BytesIO(b'{"status":"COMPLETE","data":[{"dataURI":"example"}]}')
+    out = tmp_path / "run"
+    assert probe(out, opener=opener, source="products")
+    opener.open.assert_called_once()
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["products"]["status"] == "response_received"
+    assert "mast" not in manifest
