@@ -1,0 +1,98 @@
+{
+  "kind": "synthetic only; fake opener; FITS parser stubbed; no network or paid resources",
+  "hypothesis": "An independent parent can retain terminal timeout evidence and remove incomplete synthetic data.",
+  "started_utc": "2026-12-09T17:03:39.265546+00:00",
+  "retrieval_revision": "69969d74a9a3e60a4266ab5f3dfc56bb1c86e8dd",
+  "source_sha256": "346b55898216c5b7edbceb1c9dd3abe6e1efbf25a865074000e8fe8e3fcf0bed",
+  "harness_sha256": "abeaec169cf69e568a68b404cc56cee326498bae577342b98f09d5db217e79ea",
+  "python": "3.12.16",
+  "system": "Linux",
+  "kernel": "6.18.64",
+  "limits": {
+    "wall_seconds": 2,
+    "cpu_seconds": 2,
+    "address_space_bytes": 268435456,
+    "file_bytes": 65536,
+    "core_bytes": 0
+  },
+  "fixture_bytes": 32768,
+  "fixture_sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7",
+  "cases": [
+    {
+      "terminal": {
+        "scenario": "before_start",
+        "status": "timeout",
+        "returncode": -9,
+        "elapsed_seconds": 2.003412,
+        "child_cpu_seconds": 0.041835,
+        "child_peak_rss_kib_cumulative": 8448,
+        "original_manifest": null,
+        "original_manifest_sha256": null,
+        "discarded_synthetic_partial": null,
+        "stdout_and_stderr": "synthetic: stalling before manifest creation\n",
+        "log_sha256": "1add655c2156b9c784ad7834c769fcf5e35260312908deb664870b3befcd7439",
+        "final_fits_exists": false,
+        "finished_utc": "2026-12-09T17:03:41.269947+00:00",
+        "partial_exists_after_cleanup": false
+      },
+      "terminal_sha256": "0e4d8cdde7f75245c0799cbbd30b93996732eaee10ed35ae5b03fee79469eb56"
+    },
+    {
+      "terminal": {
+        "scenario": "after_write",
+        "status": "timeout",
+        "returncode": -9,
+        "elapsed_seconds": 2.004241,
+        "child_cpu_seconds": 0.092229,
+        "child_peak_rss_kib_cumulative": 13440,
+        "original_manifest": {
+          "uri": "mast:TESS/product/synthetic.fits",
+          "url": "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast%3ATESS%2Fproduct%2Fsynthetic.fits",
+          "max_bytes": 65536,
+          "started_utc": "2026-12-09T17:03:41.362469+00:00",
+          "status": "running",
+          "bytes": 0
+        },
+        "original_manifest_sha256": "89f198e7a3e408060ed8ee3a19c372c03532946881f3c18cd2622025df88a0cb",
+        "discarded_synthetic_partial": {
+          "bytes": 32768,
+          "sha256": "506d069bbfea6a909adfc971adac775b64a7e34b225ee65ea9629e87e3b6baf7"
+        },
+        "stdout_and_stderr": "synthetic: stalling after first chunk\n",
+        "log_sha256": "cd90cca8597e860de294a9ecdbf4b0d8af44ae62875047443c76334af651c617",
+        "final_fits_exists": false,
+        "finished_utc": "2026-12-09T17:03:43.275336+00:00",
+        "partial_exists_after_cleanup": false
+      },
+      "terminal_sha256": "e71b69e098a3097867cea6c627e4bb90fe374f9779261b5cfa914c376b706346"
+    },
+    {
+      "terminal": {
+        "scenario": "overflow",
+        "status": "failed",
+        "returncode": 1,
+        "elapsed_seconds": 0.11764,
+        "child_cpu_seconds": 0.092609,
+        "child_peak_rss_kib_cumulative": 13440,
+        "original_manifest": {
+          "uri": "mast:TESS/product/synthetic.fits",
+          "url": "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast%3ATESS%2Fproduct%2Fsynthetic.fits",
+          "max_bytes": 4,
+          "started_utc": "2026-12-09T17:03:43.359455+00:00",
+          "status": "failed",
+          "bytes": 0,
+          "error": "ValueError",
+          "finished_utc": "2026-12-09T17:03:43.360058+00:00"
+        },
+        "original_manifest_sha256": "843da29a88ab70127798f45e62e018bd2fa9b1b027be86869d1ef1ecc95347ee",
+        "discarded_synthetic_partial": null,
+        "stdout_and_stderr": "ValueError: Download exceeds ceiling\n",
+        "log_sha256": "af973e10784caa7b1d2bb6e0adb865f33e08c8fa13a641159ee38bdea7b4c74d",
+        "final_fits_exists": false,
+        "finished_utc": "2026-12-09T17:03:43.393721+00:00",
+        "partial_exists_after_cleanup": false
+      },
+      "terminal_sha256": "a8027f54362fe51fa2a6e507b64c3931037c7521bcff6619a836ac55714a8958"
+    }
+  ]
+}
