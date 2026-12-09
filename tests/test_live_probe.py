@@ -97,3 +97,15 @@ def test_mast_retry_ceiling(tmp_path):
     opener.open.side_effect = TimeoutError("timeout")
     assert not probe(tmp_path / "run", opener=opener, source="mast")
     assert opener.open.call_count == 2
+
+
+def test_mast_sector5_request():
+    from urllib.parse import parse_qs
+    from astronomy_lab.live_probe import QUERIES
+
+    request = json.loads(parse_qs(QUERIES["mast"][1].decode())["request"][0])
+    filters = {f["paramName"]: f["values"] for f in request["params"]["filters"]}
+    assert filters == {"obs_collection": ["TESS"], "dataRights": ["PUBLIC"],
+                       "obs_id": ["tess-s0005-1-4"], "dataproduct_type": ["image"]}
+    assert request["pagesize"] == 5
+    assert request["page"] == 1
