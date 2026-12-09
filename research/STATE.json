@@ -33,12 +33,13 @@
     {
       "id": "archive-event",
       "milestone": "OAL-007",
-      "status": "implemented",
+      "status": "done",
       "depends_on": [
         "archive-history"
       ],
       "evidence": [
-        ".github/workflows/archive-run.yml"
+        ".github/workflows/archive-run.yml",
+        "research/archive/run-48349853612-16308696846/README.md"
       ],
       "acceptance": "Observe a real metadata run automatically creating a verified archive PR"
     },
@@ -73,12 +74,13 @@
     {
       "id": "pilot-preflight",
       "milestone": "OAL-007",
-      "status": "ready",
+      "status": "done",
       "depends_on": [],
       "evidence": [
         "research/PILOT_PREFLIGHT.md",
         "tests/test_queue_runtime_linux.py",
-        "research/DOT_PREFLIGHT_EVIDENCE.md"
+        "research/DOT_PREFLIGHT_EVIDENCE.md",
+        "research/archive/run-48349853612-16308696846/README.md"
       ],
       "acceptance": "Confirm claim-tag protection and runner quota before live admission. Offline OS-limit CI and the Dot development path have separate reviewed evidence; live execution still requires explicit experiment approval."
     },
@@ -98,22 +100,28 @@
     {
       "id": "autonomy-pilot",
       "milestone": "OAL-007",
-      "status": "planned",
+      "status": "done",
       "depends_on": [
         "dot-protocol",
         "pilot-preflight"
       ],
-      "evidence": [],
+      "evidence": [
+        "research/archive/run-48349853612-16308696846/README.md"
+      ],
       "acceptance": "Verify an authorized end-to-end agent run, including archival, without manual dispatch or artifact ID copying; validate archive-event and experiment-queue as outcomes, not prerequisites."
     },
     {
       "id": "sedna-coverage",
       "milestone": "OAL-004",
-      "status": "planned",
+      "status": "ready",
       "depends_on": [
         "autonomy-pilot"
       ],
-      "evidence": [],
+      "evidence": [
+        "research/SEDNA_SECTOR5.md",
+        "research/archive/experiment-001/README.md",
+        "research/archive/experiment-002/README.md"
+      ],
       "acceptance": "Compare archived ephemeris and observation footprint with explicit frame and time conventions"
     },
     {
@@ -147,17 +155,26 @@
       "id": "004",
       "outcome": "success",
       "run_id": 48292601153
+    },
+    {
+      "id": "005",
+      "outcome": "failure",
+      "run_id": 48349853612,
+      "artifact_id": 16308696846,
+      "revision": "76f7e7737a29e638fd16e576a23a5ba4446c68db",
+      "archive": "research/archive/run-48349853612-16308696846/README.md",
+      "detail": "MAST product group 61577643 returned zero bytes after two connection-open attempts timed out; no FITS or detection."
     }
   ],
   "limitations": [
-    "Event-driven archival not yet live verified",
+    "Pilot 005 verified automatic archive PR creation; bot-authored archive CI required manual approval",
     "No hard network byte quota",
     "Large FITS archival not supported",
     "Interrupted runs with invalid manifests require recovery",
     "Dot dispatch and Codex task creation not verified",
-    "Queue dispatcher, durable claim and archive routing implemented but not live verified",
-    "Claim tag protection was not found in the repository ruleset list; runner quota remains unverified",
-    "Dot background development is not yet verified end to end",
+    "Queue dispatch, one durable claim and automatic archive routing verified once; this does not prove all concurrency or replay cases",
+    "Claim tag update/deletion protection and pilot 005 runner capacity verified; future runs need separate quota and approval checks",
+    "Read-only scheduled and GitHub merge-triggered Dot follow-up verified; autonomous background development not yet verified end to end",
     "Dot development and guarded merge verified for a documentation-only change; live experiment and automated archival gates remain separate"
   ]
 }
