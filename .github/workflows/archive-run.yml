@@ -1,7 +1,7 @@
 name: Astronomy archive metadata run
 on:
   workflow_run:
-    workflows: [Astronomy live metadata probe]
+    workflows: [Astronomy live metadata probe, Astronomy approved queue experiment]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.id == github.repository_id &&
-       github.event.workflow_run.event == 'workflow_dispatch')
+       (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -38,6 +38,7 @@ jobs:
           ARTIFACT_ID: ${{ inputs.artifact_id }}
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SOURCE_EVENT: ${{ github.event.workflow_run.event }}
           EVENT_NAME: ${{ github.event_name }}
           REPOSITORY_ID: ${{ github.repository_id }}
         shell: bash
@@ -45,14 +46,20 @@ jobs:
           set -euo pipefail
           if [[ "$EVENT_NAME" == workflow_run ]]; then
             [[ "$SOURCE_RUN_ID" =~ ^[1-9][0-9]{0,18}$ && "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]{0,8}$ ]]
-            ARTIFACT_ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" | jq -ser --arg name "astronomy-probe-$SOURCE_RUN_ID-$SOURCE_ATTEMPT" '[.[].artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0].id|tostring else error("Expected exactly one probe artifact") end')
+            prefix=astronomy-probe
+            if [[ "$SOURCE_EVENT" == push ]]; then prefix=astronomy-queue; fi
+            ARTIFACT_ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" | jq -ser --arg name "$prefix-$SOURCE_RUN_ID-$SOURCE_ATTEMPT" '[.[].artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0].id|tostring else error("Expected exactly one probe artifact") end')
           fi
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]{0,18}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/metadata.json"
           jq -e --arg id "$ARTIFACT_ID" --argjson repo "$REPOSITORY_ID" '(.id|tostring)==$id and .expired==false and .size_in_bytes>0 and .size_in_bytes<=1048576 and .workflow_run.repository_id==$repo and .workflow_run.head_repository_id==$repo and .workflow_run.head_branch=="main" and (.digest|test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/metadata.json"
           run_id=$(jq -er '.workflow_run.id|tostring' "$RUNNER_TEMP/metadata.json")
           [[ "$run_id" =~ ^[1-9][0-9]{0,18}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" | jq -e '.status=="completed" and .event=="workflow_dispatch" and .path==".github/workflows/live-probe.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" > "$RUNNER_TEMP/source-run.json"
+          jq -e --slurpfile artifact "$RUNNER_TEMP/metadata.json" '
+            .status=="completed" and .head_branch=="main" and
+            ((.event=="workflow_dispatch" and .path==".github/workflows/live-probe.yml" and ($artifact[0].name|startswith("astronomy-probe-"))) or
+             (.event=="push" and .path==".github/workflows/queue-experiment.yml" and .actor.id==48676920 and ($artifact[0].name|startswith("astronomy-queue-")) and .head_sha==$artifact[0].workflow_run.head_sha))' "$RUNNER_TEMP/source-run.json"
           if [[ "$EVENT_NAME" == workflow_run ]]; then
             test "$run_id" = "$SOURCE_RUN_ID"
           fi
@@ -76,4 +83,4 @@ jobs:
           git add "research/archive/run-$run_id-$ARTIFACT_ID"
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Archive metadata run $run_id"
           git push origin "HEAD:refs/heads/$branch"
-          gh pr create --base main --head "$branch" --title "Archive metadata run $run_id" --body 'Verified metadata probe archive. Owner approval required; no automatic merge.'
+          gh pr create --base main --head "$branch" --title "Archive metadata run $run_id" --body 'Original bounded research evidence; see README for verification classification. Owner approval required; no automatic merge.'
