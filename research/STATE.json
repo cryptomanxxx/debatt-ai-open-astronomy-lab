@@ -135,9 +135,10 @@
       "evidence": [
         "research/SEDNA_COVERAGE_PREFLIGHT.md",
         "research/archive/experiment-004/README.md",
-        "research/FITS_RETRIEVAL.md"
+        "research/FITS_RETRIEVAL.md",
+        "research/SEDNA_FITS_INPUT_PREFLIGHT.md"
       ],
-      "acceptance": "Offline reconcile an exact calibrated FFI product, target time coverage and public rights; document the proposed bounded FITS smoke test before requesting approval."
+      "acceptance": "Reconcile the exact calibrated public candidate and nominal time from archives; prove the one-file wall-clock, resource and terminal-evidence path offline before requesting any live approval."
     },
     {
       "id": "fits-smoke-test",

@@ -1,0 +1,68 @@
+{
+  "kind": "synthetic-only; FITS parser stubbed; no external I/O or paid resources",
+  "hypothesis": "An external watchdog stops a stalled transfer but the retrieval child cannot finalize its own status on SIGKILL.",
+  "dataset": "eight in-memory synthetic bytes; cap 4 bytes",
+  "started_utc": "2026-12-09T16:53:46.433745+00:00",
+  "retrieval_revision": "846b403d6103fe20cc5012cfc63ec13463c47787",
+  "retrieval_source_sha256": "346b55898216c5b7edbceb1c9dd3abe6e1efbf25a865074000e8fe8e3fcf0bed",
+  "harness_sha256": "bfa110b835c31a2f5676356285284a2ac4917174afec423470193d68dd936b65",
+  "python": "3.12.16",
+  "system": "Linux",
+  "kernel": "6.18.64",
+  "limits": {
+    "cpu_seconds": 2,
+    "address_space_bytes": 268435456,
+    "file_bytes": 65536,
+    "core_bytes": 0,
+    "wall_seconds": 2
+  },
+  "cases": [
+    {
+      "mode": "overflow",
+      "timed_out": false,
+      "returncode": 1,
+      "elapsed_seconds": 0.16761,
+      "child_cpu_seconds": 0.11759,
+      "child_rss_high_water_kib_cumulative": 13568,
+      "manifest_sha256": "e0b2443566f6ea6f0857c4b6fbc56defdaed06eab406f05db4c414badb20c1c9",
+      "manifest": {
+        "uri": "mast:TESS/product/synthetic.fits",
+        "url": "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast%3ATESS%2Fproduct%2Fsynthetic.fits",
+        "max_bytes": 4,
+        "started_utc": "2026-12-09T16:53:46.544190+00:00",
+        "status": "failed",
+        "bytes": 0,
+        "error": "ValueError",
+        "finished_utc": "2026-12-09T16:53:46.544467+00:00"
+      },
+      "partial": null,
+      "final_exists": false,
+      "log": "ValueError: Download exceeds ceiling\n",
+      "log_sha256": "af973e10784caa7b1d2bb6e0adb865f33e08c8fa13a641159ee38bdea7b4c74d"
+    },
+    {
+      "mode": "stall",
+      "timed_out": true,
+      "returncode": -9,
+      "elapsed_seconds": 2.00357,
+      "child_cpu_seconds": 0.059398,
+      "child_rss_high_water_kib_cumulative": 13568,
+      "manifest_sha256": "fbc29e6d3f8bfc4583b6aff57eaa3ab04f7b049f65fd6b94eaa8ee26b14f5677",
+      "manifest": {
+        "uri": "mast:TESS/product/synthetic.fits",
+        "url": "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast%3ATESS%2Fproduct%2Fsynthetic.fits",
+        "max_bytes": 4,
+        "started_utc": "2026-12-09T16:53:46.661319+00:00",
+        "status": "running",
+        "bytes": 0
+      },
+      "partial": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "final_exists": false,
+      "log": "Before forced stall\n",
+      "log_sha256": "5f81a37d545f10eebafba2a4512b5f53fa64a139023a2cee5a608b560065055d"
+    }
+  ]
+}
