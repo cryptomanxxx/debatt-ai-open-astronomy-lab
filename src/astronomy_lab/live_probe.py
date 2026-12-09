@@ -25,21 +25,25 @@ QUERIES = {
 }
 
 
-def probe(output, *, opener=None, budget=BUDGET):
+def probe(output, *, opener=None, budget=BUDGET, source="both"):
+    if source not in ("both", *QUERIES):
+        raise ValueError("Unknown source")
+    queries = QUERIES if source == "both" else {source: QUERIES[source]}
     output = Path(output)
     output.mkdir(exist_ok=False)
     opener = build_opener(NoRedirect()) if opener is None else opener
     remaining = budget
     results = {name: {"status": "pending", "bytes": 0, "url": url,
                       "request_body": body.decode() if body else None}
-               for name, (url, body) in QUERIES.items()}
+               for name, (url, body) in queries.items()}
     results["run"] = {
-        "hypothesis": "Both archives return usable metadata responses",
+        "hypothesis": "Selected archives return usable metadata responses",
+        "source": source,
         "dataset": "Sedna 90377, 2018-11-15 to 2018-12-11; public TESS sample",
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "revision": os.environ.get("GITHUB_SHA", "local"),
         "dependency_record": "../dependencies.txt",
-        "limits": {"response_bytes": budget, "socket_seconds": 20,
+        "limits": {"response_bytes": budget, "socket_seconds": 45,
                    "workflow_probe_seconds": 120, "workflow_job_minutes": 10,
                    "cpu": "one serial probe process", "paid_resources": False},
         "criteria": "Horizons ephemeris markers and completed nonempty MAST response",
@@ -51,7 +55,7 @@ def probe(output, *, opener=None, budget=BUDGET):
         temp.replace(output / "manifest.json")
 
     persist()
-    for name, (url, body) in QUERIES.items():
+    for name, (url, body) in queries.items():
         record = results[name]
         record.update(status="running", started_utc=datetime.now(timezone.utc).isoformat())
         persist()
@@ -61,7 +65,7 @@ def probe(output, *, opener=None, budget=BUDGET):
             if remaining <= 0:
                 raise ValueError("Response budget exhausted")
             request = Request(url, data=body)
-            with opener.open(request, timeout=20) as response:
+            with opener.open(request, timeout=45) as response:
                 with (output / (name + ".json")).open("xb") as stream:
                     while remaining:
                         chunk = response.read(min(65536, remaining))
@@ -95,9 +99,13 @@ def probe(output, *, opener=None, budget=BUDGET):
                 record["status"] = "failed"
             record["finished_utc"] = datetime.now(timezone.utc).isoformat()
             persist()
-    return all(results[name]["status"] == "response_received" for name in QUERIES)
+    return all(results[name]["status"] == "response_received" for name in queries)
 
 
 if __name__ == "__main__":
-    import sys
-    sys.exit(0 if probe(sys.argv[1]) else 1)
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output")
+    parser.add_argument("--source", choices=("both", "mast", "horizons"), default="both")
+    args = parser.parse_args()
+    raise SystemExit(0 if probe(args.output, source=args.source) else 1)
