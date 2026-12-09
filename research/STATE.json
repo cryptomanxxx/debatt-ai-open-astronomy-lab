@@ -148,7 +148,9 @@
         "sedna-coverage",
         "fits-input-preflight"
       ],
-      "evidence": [],
+      "evidence": [
+        "research/archive/run-48387758019-16327345180/README.md"
+      ],
       "acceptance": "Approved bounded download of one public calibrated FITS file with checksum and provenance"
     }
   ],
@@ -181,6 +183,15 @@
       "revision": "76f7e7737a29e638fd16e576a23a5ba4446c68db",
       "archive": "research/archive/run-48349853612-16308696846/README.md",
       "detail": "MAST product group 61577643 returned zero bytes after two connection-open attempts timed out; no FITS or detection."
+    },
+    {
+      "id": "006",
+      "outcome": "failure",
+      "run_id": 48387758019,
+      "artifact_id": 16327345180,
+      "revision": "47d39061ceeb99a377f75349539ede08bf3f41c3",
+      "archive": "research/archive/run-48387758019-16327345180/README.md",
+      "detail": "The sole FITS retrieval stopped on an unexpected MAST redirect with zero image bytes; no FITS timing, WCS or detection was evaluated."
     }
   ],
   "limitations": [
