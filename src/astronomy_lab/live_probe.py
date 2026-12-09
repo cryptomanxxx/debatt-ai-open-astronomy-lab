@@ -1,5 +1,7 @@
 """Metadata-only archive smoke test; run under an external wall-clock limit."""
 import json
+import hashlib
+import os
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import build_opener, Request
@@ -28,12 +30,33 @@ def probe(output, *, opener=None, budget=BUDGET):
     output.mkdir(exist_ok=False)
     opener = build_opener(NoRedirect()) if opener is None else opener
     remaining = budget
-    results = {}
+    results = {name: {"status": "pending", "bytes": 0, "url": url,
+                      "request_body": body.decode() if body else None}
+               for name, (url, body) in QUERIES.items()}
+    results["run"] = {
+        "hypothesis": "Both archives return usable metadata responses",
+        "dataset": "Sedna 90377, 2018-11-15 to 2018-12-11; public TESS sample",
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+        "revision": os.environ.get("GITHUB_SHA", "local"),
+        "dependency_record": "../dependencies.txt",
+        "limits": {"response_bytes": budget, "socket_seconds": 20,
+                   "workflow_probe_seconds": 120, "workflow_job_minutes": 10,
+                   "cpu": "one serial probe process", "paid_resources": False},
+        "criteria": "Horizons ephemeris markers and completed nonempty MAST response",
+    }
+
+    def persist():
+        temp = output / "manifest.tmp"
+        temp.write_text(json.dumps(results, indent=2))
+        temp.replace(output / "manifest.json")
+
+    persist()
     for name, (url, body) in QUERIES.items():
-        record = {"status": "failed", "bytes": 0, "url": url,
-                  "request_body": body.decode() if body else None,
-                  "started_utc": datetime.now(timezone.utc).isoformat()}
-        results[name] = record
+        record = results[name]
+        record.update(status="running", started_utc=datetime.now(timezone.utc).isoformat())
+        persist()
+        digest = hashlib.sha256()
+        response_path = output / (name + ".json")
         try:
             if remaining <= 0:
                 raise ValueError("Response budget exhausted")
@@ -47,6 +70,10 @@ def probe(output, *, opener=None, budget=BUDGET):
                         remaining -= len(chunk)
                         record["bytes"] += len(chunk)
                         stream.write(chunk)
+                        stream.flush()
+                        digest.update(chunk)
+                        record["sha256"] = digest.hexdigest()
+                        persist()
                     else:
                         raise ValueError("Response budget exhausted")
             payload = json.loads((output / (name + ".json")).read_text())
@@ -60,8 +87,15 @@ def probe(output, *, opener=None, budget=BUDGET):
         except Exception as exc:
             record["error"] = str(exc)
         finally:
-            (output / "manifest.json").write_text(json.dumps(results, indent=2))
-    return all(r["status"] == "response_received" for r in results.values())
+            if response_path.exists():
+                with response_path.open("rb") as stream:
+                    record["sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+                record["bytes"] = response_path.stat().st_size
+            if record["status"] == "running":
+                record["status"] = "failed"
+            record["finished_utc"] = datetime.now(timezone.utc).isoformat()
+            persist()
+    return all(results[name]["status"] == "response_received" for name in QUERIES)
 
 
 if __name__ == "__main__":
