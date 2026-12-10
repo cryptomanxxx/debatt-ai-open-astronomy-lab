@@ -1,12 +1,14 @@
 """No test opens a socket or requests the real FITS object."""
 import hashlib
+import json
+from functools import partial
 import socket
 from email.message import Message
 from urllib.error import HTTPError
 
 import pytest
 
-from astronomy_lab import sedna_mirror as mirror
+from astronomy_lab import sedna_mirror as mirror, sedna_mirror_report as report_only
 
 
 @pytest.fixture(autouse=True)
@@ -181,14 +183,16 @@ def test_oversized_fixed_config_never_requests_source(tmp_path, monkeypatch):
     assert fake.requests == []
 
 
-def test_synthetic_fits_reaches_existing_timing_wcs_analyser(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("quality", "camera", "expected"), [
+    (0, 1, "completed"), (1, 1, "inconclusive"), (0, 2, "failed"),
+])
+def test_synthetic_fits_produces_report_only(tmp_path, monkeypatch, quality, camera, expected):
     from io import BytesIO
     from pathlib import Path
     import numpy as np
     from astropy.io import fits
     from astropy.time import Time
     from astropy.wcs import WCS
-    from astronomy_lab.fits006 import isoscience
 
     wcs = WCS(naxis=2)
     wcs.wcs.crval = [56.97, 7.62]
@@ -197,11 +201,11 @@ def test_synthetic_fits_reaches_existing_timing_wcs_analyser(tmp_path, monkeypat
     wcs.wcs.ctype = ["RA---TAN", "DEC--TAN"]
     a, b = "2018-11-30T22:30:00", "2018-11-30T23:00:00"
     primary = fits.PrimaryHDU()
-    primary.header.update(TELESCOP="TESS", SECTOR=5, CAMERA=1, CCD=4)
+    primary.header.update(TELESCOP="TESS", SECTOR=5, CAMERA=camera, CCD=4)
     extension = fits.ImageHDU(np.zeros((80, 80)), header=wcs.to_header())
     extension.header.update({"DATE-OBS": a+"Z", "DATE-END": b+"Z", "TIMESYS": "UTC",
                              "TIMEREF": "LOCAL", "TIMEUNIT": "d", "BJDREFI": 2457000,
-                             "BJDREFF": 0.0, "DQUALITY": 0, "SCICOLS": 1, "SCICOLE": 80,
+                             "BJDREFF": 0.0, "DQUALITY": quality, "SCICOLS": 1, "SCICOLE": 80,
                              "SCIROWS": 1, "SCIROWE": 80,
                              "TSTART": Time(a, scale="utc").jd - 2457000,
                              "TSTOP": Time(b, scale="utc").jd - 2457000})
@@ -213,10 +217,44 @@ def test_synthetic_fits_reaches_existing_timing_wcs_analyser(tmp_path, monkeypat
     response = Response()
     response.read = payload.read
     root = Path(__file__).resolve().parents[1]
-    with mirror.temporary_mirror_input(tmp_path, _opener=Fake(response)) as (image, report):
-        assert report["sha256"] == hashlib.sha256(original).hexdigest()
-        science = isoscience(image, root)
-    assert science["status"] == "completed", science
-    assert science["mapping"]["roundtrip_px"] < .01
-    assert "no photometry or detection" in science["semantic"]
+    fake = Fake(response)
+    raw = report_only.build_report(partial(mirror.temporary_mirror_input, tmp_path, _opener=fake), root)
+    report = json.loads(raw)
+    assert report["status"] == expected, report
+    assert report["accepted_input"]["sha256"] == hashlib.sha256(original).hexdigest()
+    assert report["accepted_input"]["bytes"] == len(original)
+    assert report["detection_evaluated"] is False
+    if expected != "failed":
+        assert report["science"]["mapping"]["roundtrip_px"] < .01
+    else:
+        assert report["stage"] == "fits" and "science" not in report
+    assert len(raw) <= report_only.REPORT_CAP
+    assert len(fake.requests) == 1
     assert list(tmp_path.iterdir()) == []
+
+
+def test_bad_input_report_does_not_run_science(tmp_path, small_shape, monkeypatch):
+    def forbidden(*_args):
+        pytest.fail("science must not inspect rejected input")
+
+    monkeypatch.setattr(report_only, "isoscience", forbidden)
+    fake = Fake(Response(status=206))
+    report = json.loads(report_only.build_report(
+        partial(mirror.temporary_mirror_input, tmp_path, _opener=fake), tmp_path))
+    assert report["status"] == "failed" and report["stage"] == "input"
+    assert report["accepted_input"] is None and report["detection_evaluated"] is False
+    assert len(fake.requests) == 1 and list(tmp_path.iterdir()) == []
+
+
+def test_oversized_science_report_keeps_only_small_failure(tmp_path, small_shape, monkeypatch):
+    monkeypatch.setattr(report_only, "isoscience", lambda *_: {
+        "status": "completed", "header": "x" * report_only.REPORT_CAP,
+    })
+    fake = Fake(Response())
+    raw = report_only.build_report(partial(mirror.temporary_mirror_input, tmp_path, _opener=fake), tmp_path)
+    report = json.loads(raw)
+    assert len(raw) <= report_only.REPORT_CAP
+    assert report["status"] == "failed" and report["failure"] == "report_size_limit"
+    assert "science" not in report and report["accepted_input"]["bytes"] == 13
+    assert report["detection_evaluated"] is False
+    assert len(fake.requests) == 1 and list(tmp_path.iterdir()) == []
