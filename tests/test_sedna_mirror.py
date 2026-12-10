@@ -1,0 +1,222 @@
+"""No test opens a socket or requests the real FITS object."""
+import hashlib
+import socket
+from email.message import Message
+from urllib.error import HTTPError
+
+import pytest
+
+from astronomy_lab import sedna_mirror as mirror
+
+
+@pytest.fixture(autouse=True)
+def forbid_sockets(monkeypatch):
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("offline mirror tests must not use a socket")
+    monkeypatch.setattr(socket, "socket", forbidden)
+
+
+class Response:
+    def __init__(self, *, length=None, status=200, url=None, body=None, etag=None):
+        self.headers = Message()
+        self.headers["Content-Length"] = str(mirror.EXPECTED_BYTES if length is None else length)
+        self.headers["ETag"] = mirror.ETAG if etag is None else etag
+        self.left = mirror.EXPECTED_BYTES if body is None else body
+        self._url = mirror.SOURCE if url is None else url
+        self.status = status
+        self.closed = False
+        self.reads = 0
+
+    def geturl(self):
+        return self._url
+
+    def read(self, n):
+        self.reads += 1
+        assert 0 < n <= mirror.CHUNK
+        take = min(n, self.left)
+        self.left -= take
+        return b"x" * take
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+class Fake:
+    def __init__(self, response):
+        self.response = response
+        self.requests = []
+
+    def open(self, request, timeout):
+        self.requests.append((request, timeout))
+        return self.response
+
+
+@pytest.fixture
+def small_shape(monkeypatch):
+    # Short chunks exercise multi-read hashing plus the single excess-byte check.
+    monkeypatch.setattr(mirror, "EXPECTED_BYTES", 13)
+    monkeypatch.setattr(mirror, "CHUNK", 5)
+
+
+def test_pinned_input_provenance_and_cleanup(tmp_path, small_shape):
+    response = Response()
+    fake = Fake(response)
+    with mirror.temporary_mirror_input(tmp_path, _opener=fake) as (image, report):
+        assert image.read() == b"x" * 13
+        assert report == {"url": mirror.SOURCE, "etag": mirror.ETAG, "bytes": 13,
+                          "sha256": hashlib.sha256(b"x" * 13).hexdigest()}
+    assert image.closed and response.closed
+    assert list(tmp_path.iterdir()) == []
+    [(req, timeout)] = fake.requests
+    assert req.get_method() == "GET"
+    assert req.full_url == mirror.SOURCE
+    assert req.get_header("If-match") == mirror.ETAG
+    assert req.get_header("Accept-encoding") == "identity"
+    assert timeout == mirror.SOCKET_TIMEOUT
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"status": 206}, {"status": 302}, {"url": "https://other.invalid/file"},
+    {"length": 12}, {"length": 14}, {"etag": '"changed"'},
+])
+def test_bad_identity_is_rejected_before_body(tmp_path, small_shape, kwargs):
+    response = Response(**kwargs)
+    with pytest.raises(mirror.MirrorRejected), mirror.temporary_mirror_input(
+        tmp_path, _opener=Fake(response)
+    ):
+        pytest.fail("unverified image exposed")
+    assert response.reads == 0 and response.closed and list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("header,value", [
+    ("Content-Length", "13"), ("ETag", mirror.ETAG),
+    ("Content-Encoding", "gzip"), ("Content-Range", "bytes 0-12/13"),
+    ("Transfer-Encoding", "chunked"),
+])
+def test_ambiguous_or_encoded_response_rejected(tmp_path, small_shape, header, value):
+    response = Response()
+    response.headers[header] = value
+    with pytest.raises(mirror.MirrorRejected), mirror.temporary_mirror_input(
+        tmp_path, _opener=Fake(response)
+    ):
+        pytest.fail("unverified image exposed")
+    assert response.reads == 0
+
+
+@pytest.mark.parametrize("header", ["Content-Length", "ETag"])
+def test_missing_identity_metadata_is_not_accepted(tmp_path, small_shape, header):
+    response = Response()
+    del response.headers[header]
+    with pytest.raises(mirror.MirrorRejected), mirror.temporary_mirror_input(
+        tmp_path, _opener=Fake(response)
+    ):
+        pytest.fail("unverified image exposed")
+    assert response.reads == 0 and response.closed
+
+
+def test_full_declared_length_uses_bounded_chunks(tmp_path):
+    response = Response()
+    with mirror.temporary_mirror_input(tmp_path, _opener=Fake(response)) as (image, report):
+        assert report["bytes"] == mirror.EXPECTED_BYTES
+        assert image.read(1) == b"x"
+        assert image.seek(0, 2) == mirror.EXPECTED_BYTES
+        assert response.reads > mirror.EXPECTED_BYTES // mirror.CHUNK
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("count,reason", [(12, "Incomplete"), (14, "exceeded")])
+def test_short_and_overlong_payloads_never_reach_consumer(tmp_path, small_shape, count, reason):
+    response = Response(body=count)
+    with pytest.raises(mirror.MirrorRejected, match=reason), mirror.temporary_mirror_input(
+        tmp_path, _opener=Fake(response)
+    ):
+        pytest.fail("unverified image exposed")
+    assert response.closed and list(tmp_path.iterdir()) == []
+
+
+def test_redirect_does_not_produce_a_follow_up_request():
+    response = Response(status=302)
+    with pytest.raises(mirror.MirrorRejected, match="redirect"):
+        mirror._NoRedirect().redirect_request(
+            None, response, 302, "", response.headers, "https://other.invalid/"
+        )
+    assert response.closed and response.reads == 0
+
+
+def test_http_precondition_failure_is_not_retried(tmp_path):
+    response = Response(status=412)
+    requests = []
+    class PreconditionFailed:
+        def open(self, request, timeout):
+            requests.append(request)
+            raise HTTPError(request.full_url, 412, "Precondition failed", response.headers, response)
+
+    with pytest.raises(mirror.MirrorRejected, match="HTTP 412"), mirror.temporary_mirror_input(
+        tmp_path, _opener=PreconditionFailed()
+    ):
+        pytest.fail("unverified image exposed")
+    assert len(requests) == 1 and response.closed and list(tmp_path.iterdir()) == []
+
+
+def test_cleanup_after_consumer_failure(tmp_path, small_shape):
+    with pytest.raises(RuntimeError, match="consumer failure"):
+        with mirror.temporary_mirror_input(tmp_path, _opener=Fake(Response())) as (image, _):
+            raise RuntimeError("consumer failure")
+    assert image.closed and list(tmp_path.iterdir()) == []
+
+
+def test_oversized_fixed_config_never_requests_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(mirror, "EXPECTED_BYTES", mirror.IMAGE_CAP + 1)
+    fake = Fake(Response())
+    with pytest.raises(mirror.MirrorRejected, match="ceiling"), mirror.temporary_mirror_input(
+        tmp_path, _opener=fake
+    ):
+        pytest.fail("oversized image exposed")
+    assert fake.requests == []
+
+
+def test_synthetic_fits_reaches_existing_timing_wcs_analyser(tmp_path, monkeypatch):
+    from io import BytesIO
+    from pathlib import Path
+    import numpy as np
+    from astropy.io import fits
+    from astropy.time import Time
+    from astropy.wcs import WCS
+    from astronomy_lab.fits006 import isoscience
+
+    wcs = WCS(naxis=2)
+    wcs.wcs.crval = [56.97, 7.62]
+    wcs.wcs.crpix = [40, 40]
+    wcs.wcs.cdelt = [-0.01, 0.01]
+    wcs.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    a, b = "2018-11-30T22:30:00", "2018-11-30T23:00:00"
+    primary = fits.PrimaryHDU()
+    primary.header.update(TELESCOP="TESS", SECTOR=5, CAMERA=1, CCD=4)
+    extension = fits.ImageHDU(np.zeros((80, 80)), header=wcs.to_header())
+    extension.header.update({"DATE-OBS": a+"Z", "DATE-END": b+"Z", "TIMESYS": "UTC",
+                             "TIMEREF": "LOCAL", "TIMEUNIT": "d", "BJDREFI": 2457000,
+                             "BJDREFF": 0.0, "DQUALITY": 0, "SCICOLS": 1, "SCICOLE": 80,
+                             "SCIROWS": 1, "SCIROWE": 80,
+                             "TSTART": Time(a, scale="utc").jd - 2457000,
+                             "TSTOP": Time(b, scale="utc").jd - 2457000})
+    payload = BytesIO()
+    fits.HDUList([primary, extension]).writeto(payload, checksum=True)
+    original = payload.getvalue()
+    monkeypatch.setattr(mirror, "EXPECTED_BYTES", len(original))
+    payload.seek(0)
+    response = Response()
+    response.read = payload.read
+    root = Path(__file__).resolve().parents[1]
+    with mirror.temporary_mirror_input(tmp_path, _opener=Fake(response)) as (image, report):
+        assert report["sha256"] == hashlib.sha256(original).hexdigest()
+        science = isoscience(image, root)
+    assert science["status"] == "completed", science
+    assert science["mapping"]["roundtrip_px"] < .01
+    assert "no photometry or detection" in science["semantic"]
+    assert list(tmp_path.iterdir()) == []
