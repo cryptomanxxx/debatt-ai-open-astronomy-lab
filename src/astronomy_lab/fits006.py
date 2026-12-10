@@ -432,7 +432,7 @@ def bracket(epoch, positions):
     raise ValueError("Exposure not bracketed by archived ephemeris")
 
 
-def isoscience(path, root):
+def isoscience(path, root, *, spoc=False):
     from astropy.coordinates import SkyCoord
     from astropy.io import fits
     from astropy.time import Time
@@ -443,6 +443,9 @@ def isoscience(path, root):
     keys = ("DATE-OBS", "DATE-END", "TSTART", "TSTOP", "TIMESYS", "TIMEREF", "TIMEUNIT",
             "BJDREFI", "BJDREFF", "DQUALITY", "QUALITY", "DATA_REL", "PROCVER", "SIMDATA",
             "SCIROWS", "SCIROWE", "SCICOLS", "SCICOLE", "TASSIGN", "RADESYS")
+    if spoc:
+        from astronomy_lab import spoc_ffi
+        keys += ("BARYCORR",) + tuple(key for pair in spoc_ffi.COLUMNS for key in pair)
     with fits.open(path, lazy_load_hdus=False, memmap=True) as hdus:
         hdus.verify("exception")
         if len(hdus) < 2 or not isinstance(hdus[1], fits.ImageHDU):
@@ -485,24 +488,31 @@ def isoscience(path, root):
                                          and 1 <= bounds[2] <= bounds[3] <= b["NAXIS2"]):
                 bounds = None
             # Nominal calendar comparison only where parsing and interval are explicit.
-            dates = [datetime.fromisoformat(h[k].replace("Z", "+00:00"))
-                     for k in ("DATE-OBS", "DATE-END")]
-            explicit_utc = all(d.tzinfo is not None and d.utcoffset() == timedelta(0)
-                               for d in dates)
-            if any(d.tzinfo is not None and d.utcoffset() != timedelta(0) for d in dates):
-                raise ValueError("Unexpected calendar timezone")
-            dates = [d.replace(tzinfo=timezone.utc) for d in dates]
-            if not 0 < (dates[1]-dates[0]).total_seconds() <= 3600:
-                raise ValueError("Unexpected exposure duration")
-            times = [h["TSTART"], h["TSTOP"]]
-            if h["TIMEUNIT"] != "d" or not all(type(v) in (int,float) for v in times):
-                raise ValueError("Missing usable numeric timing metadata")
-            if not (0 < times[1]-times[0] <= 1/24 + 1e-8):
-                raise ValueError("Invalid numeric exposure interval")
-            if any(a.get(k) is not None and b.get(k) is not None and a[k] != b[k]
-                   for k in ("DATE-OBS", "DATE-END", "TIMESYS", "TIMEREF")):
-                raise ValueError("Contradictory timing headers")
-            epoch = dates[0] + (dates[1]-dates[0])/2
+            if spoc:
+                spoc_ffi.require_consistent_cards(a, b)
+                columns, rows = spoc_ffi.active_ranges(h, b["NAXIS1"], b["NAXIS2"])
+                details["active_bounds_fits_one_origin"] = {"columns_by_output": columns, "rows": rows}
+                details["timing"] = {}
+                epoch = spoc_ffi.spacecraft_midpoint(h, details["timing"])
+            else:
+                dates = [datetime.fromisoformat(h[k].replace("Z", "+00:00"))
+                         for k in ("DATE-OBS", "DATE-END")]
+                explicit_utc = all(d.tzinfo is not None and d.utcoffset() == timedelta(0)
+                                   for d in dates)
+                if any(d.tzinfo is not None and d.utcoffset() != timedelta(0) for d in dates):
+                    raise ValueError("Unexpected calendar timezone")
+                dates = [d.replace(tzinfo=timezone.utc) for d in dates]
+                if not 0 < (dates[1]-dates[0]).total_seconds() <= 3600:
+                    raise ValueError("Unexpected exposure duration")
+                times = [h["TSTART"], h["TSTOP"]]
+                if h["TIMEUNIT"] != "d" or not all(type(v) in (int,float) for v in times):
+                    raise ValueError("Missing usable numeric timing metadata")
+                if not (0 < times[1]-times[0] <= 1/24 + 1e-8):
+                    raise ValueError("Invalid numeric exposure interval")
+                if any(a.get(k) is not None and b.get(k) is not None and a[k] != b[k]
+                       for k in ("DATE-OBS", "DATE-END", "TIMESYS", "TIMEREF")):
+                    raise ValueError("Contradictory timing headers")
+                epoch = dates[0] + (dates[1]-dates[0])/2
             nominal = datetime(2018, 11, 30, 22, 59, 38, tzinfo=timezone.utc)
             if abs((epoch-nominal).total_seconds()) > 7200:
                 raise ValueError("Exposure does not match the fixed filename time neighborhood")
@@ -522,17 +532,26 @@ def isoscience(path, root):
                                   "dec_icrf_deg": dec, "pixel_zero_origin": [x,y],
                                   "roundtrip_px": residual, "within_image_array": padded,
                                   "within_active_rectangle": active, "active_mask_verified": False}
-            ref = [h["BJDREFI"], h["BJDREFF"]]
-            local_utc = (h["TIMESYS"] == "UTC" and h["TIMEREF"] in {"LOCAL", "SPACECRAFT"}
-                         and explicit_utc and all(type(v) in (int, float) for v in ref))
-            if local_utc:
-                reference_errors = [
-                    abs(float((Time(ref[0], ref[1]+offset, format="jd", scale="utc")
-                               - Time(day)).sec))
-                    for day, offset in zip(dates, times)
-                ]
-                details["mapping"]["calendar_numeric_error_seconds"] = reference_errors
-                local_utc = all(math.isfinite(x) and x <= 2 for x in reference_errors)
+            if spoc:
+                details["mapping"]["spacecraft_utc_midpoint"] = epoch.isoformat()
+                details["mapping"].pop("utc_nominal_midpoint")
+                details["mapping"]["within_active_rectangle"] = None
+                active = (rows[0]-1.5 <= y < rows[1]-0.5
+                          and any(lo-1.5 <= x < hi-0.5 for lo, hi in columns))
+                details["mapping"]["within_active_output_bounds"] = active
+                local_utc = True  # Both UTC endpoints were independently reconciled.
+            else:
+                ref = [h["BJDREFI"], h["BJDREFF"]]
+                local_utc = (h["TIMESYS"] == "UTC" and h["TIMEREF"] in {"LOCAL", "SPACECRAFT"}
+                             and explicit_utc and all(type(v) in (int, float) for v in ref))
+                if local_utc:
+                    reference_errors = [
+                        abs(float((Time(ref[0], ref[1]+offset, format="jd", scale="utc")
+                                   - Time(day)).sec))
+                        for day, offset in zip(dates, times)
+                    ]
+                    details["mapping"]["calendar_numeric_error_seconds"] = reference_errors
+                    local_utc = all(math.isfinite(x) and x <= 2 for x in reference_errors)
             if not local_utc or active is None or type(h.get("DQUALITY")) is not int or h["DQUALITY"] != 0:
                 details["reason"] = "Time-reference reconciliation, active bounds or quality requires review"
             elif not active:

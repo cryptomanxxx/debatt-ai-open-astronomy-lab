@@ -46,7 +46,7 @@ def build_report(open_input, root):
                 "bytes": provenance["bytes"], "sha256": digest,
             }
             report["stage"] = "fits"
-            science = isoscience(image, root)
+            science = isoscience(image, root, spoc=True)
             if science["status"] not in {"completed", "inconclusive"}:
                 raise ValueError("Invalid analysis outcome")
             report["stage"] = "report"

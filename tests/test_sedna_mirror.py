@@ -183,34 +183,62 @@ def test_oversized_fixed_config_never_requests_source(tmp_path, monkeypatch):
     assert fake.requests == []
 
 
-@pytest.mark.parametrize(("quality", "camera", "expected"), [
-    (0, 1, "completed"), (1, 1, "inconclusive"), (0, 2, "failed"),
+@pytest.mark.parametrize(("case", "expected"), [
+    ("positive", "completed"), ("negative_string", "completed"),
+    ("quality", "inconclusive"), ("camera", "failed"),
+    ("missing_correction", "inconclusive"), ("wrong_sign", "inconclusive"),
+    ("contradiction", "inconclusive"), ("duplicate", "inconclusive"),
+    ("overlap", "inconclusive"), ("gap", "inconclusive"),
+    ("legacy_time", "inconclusive"),
 ])
-def test_synthetic_fits_produces_report_only(tmp_path, monkeypatch, quality, camera, expected):
+def test_synthetic_spoc_fits_produces_report_only(tmp_path, monkeypatch, case, expected):
     from io import BytesIO
     from pathlib import Path
     import numpy as np
     from astropy.io import fits
     from astropy.time import Time
-    from astropy.wcs import WCS
+    from astropy.wcs import Sip, WCS
 
     wcs = WCS(naxis=2)
     wcs.wcs.crval = [56.97, 7.62]
     wcs.wcs.crpix = [40, 40]
     wcs.wcs.cdelt = [-0.01, 0.01]
-    wcs.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+    wcs.wcs.ctype = ["RA---TAN-SIP", "DEC--TAN-SIP"]
+    a_poly, b_poly = np.zeros((3, 3)), np.zeros((3, 3))
+    a_poly[2, 0], b_poly[0, 2] = 1e-6, -1e-6
+    wcs.sip = Sip(a_poly, b_poly, None, None, wcs.wcs.crpix)
     a, b = "2018-11-30T22:30:00", "2018-11-30T23:00:00"
+    correction = -.004 if case == "negative_string" else .004
+    offsets = (Time([a, b], scale="utc").tdb - Time(2457000, format="jd", scale="tdb")).jd
     primary = fits.PrimaryHDU()
-    primary.header.update(TELESCOP="TESS", SECTOR=5, CAMERA=camera, CCD=4)
-    extension = fits.ImageHDU(np.zeros((80, 80)), header=wcs.to_header())
-    extension.header.update({"DATE-OBS": a+"Z", "DATE-END": b+"Z", "TIMESYS": "UTC",
-                             "TIMEREF": "LOCAL", "TIMEUNIT": "d", "BJDREFI": 2457000,
-                             "BJDREFF": 0.0, "DQUALITY": quality, "SCICOLS": 1, "SCICOLE": 80,
-                             "SCIROWS": 1, "SCIROWE": 80,
-                             "TSTART": Time(a, scale="utc").jd - 2457000,
-                             "TSTOP": Time(b, scale="utc").jd - 2457000})
+    primary.header.update(TELESCOP="TESS", SECTOR=5, CAMERA=2 if case == "camera" else 1, CCD=4)
+    extension = fits.ImageHDU(np.zeros((80, 80), dtype=np.float32), header=wcs.to_header(relax=True))
+    extension.header.update({"DATE-OBS": a, "DATE-END": b, "TIMESYS": "TDB",
+                             "TIMEREF": "SOLARSYSTEM", "TASSIGN": "SPACECRAFT",
+                             "TIMEUNIT": "d", "BJDREFI": 2457000, "BJDREFF": 0.0,
+                             "BARYCORR": str(correction) if case == "negative_string" else correction,
+                             "DQUALITY": int(case == "quality"), "SCIROWS": 1, "SCIROWE": 80,
+                             "SCCSA": 3, "SCCEA": 20, "SCCSB": 21, "SCCEB": 40,
+                             "SCCSC": 41, "SCCEC": 60, "SCCSD": 61, "SCCED": 78,
+                             "TSTART": offsets[0] + correction,
+                             "TSTOP": offsets[1] + correction})
+    if case == "missing_correction":
+        del extension.header["BARYCORR"]
+    elif case == "wrong_sign":
+        extension.header["BARYCORR"] = -correction
+    elif case == "contradiction":
+        primary.header["TSTART"] = offsets[0]
+    elif case == "duplicate":
+        extension.header.append(("BARYCORR", correction))
+    elif case == "overlap":
+        extension.header["SCCSC"] = 40
+    elif case == "gap":
+        extension.header["SCCEB"], extension.header["SCCSC"] = 30, 50
+    elif case == "legacy_time":
+        extension.header["TIMESYS"], extension.header["TIMEREF"] = "UTC", "LOCAL"
     payload = BytesIO()
-    fits.HDUList([primary, extension]).writeto(payload, checksum=True)
+    uncertainty = fits.ImageHDU(np.ones((80, 80), dtype=np.float32))
+    fits.HDUList([primary, extension, uncertainty]).writeto(payload, checksum=True)
     original = payload.getvalue()
     monkeypatch.setattr(mirror, "EXPECTED_BYTES", len(original))
     payload.seek(0)
@@ -224,10 +252,18 @@ def test_synthetic_fits_produces_report_only(tmp_path, monkeypatch, quality, cam
     assert report["accepted_input"]["sha256"] == hashlib.sha256(original).hexdigest()
     assert report["accepted_input"]["bytes"] == len(original)
     assert report["detection_evaluated"] is False
-    if expected != "failed":
-        assert report["science"]["mapping"]["roundtrip_px"] < .01
-    else:
+    if case in {"positive", "negative_string", "quality", "gap"}:
+        mapping = report["science"]["mapping"]
+        assert mapping["roundtrip_px"] < .01
+        assert mapping["spacecraft_utc_midpoint"] == "2018-11-30T22:45:00+00:00"
+        assert mapping["within_active_output_bounds"] is (case != "gap")
+        assert max(report["science"]["timing"]["endpoint_delta_seconds"]) < .001
+    elif expected == "failed":
         assert report["stage"] == "fits" and "science" not in report
+    else:
+        assert "mapping" not in report["science"]
+        if case == "wrong_sign":
+            assert min(report["science"]["timing"]["endpoint_delta_seconds"]) > 600
     assert len(raw) <= report_only.REPORT_CAP
     assert len(fake.requests) == 1
     assert list(tmp_path.iterdir()) == []
@@ -247,7 +283,7 @@ def test_bad_input_report_does_not_run_science(tmp_path, small_shape, monkeypatc
 
 
 def test_oversized_science_report_keeps_only_small_failure(tmp_path, small_shape, monkeypatch):
-    monkeypatch.setattr(report_only, "isoscience", lambda *_: {
+    monkeypatch.setattr(report_only, "isoscience", lambda *_, **_kw: {
         "status": "completed", "header": "x" * report_only.REPORT_CAP,
     })
     fake = Fake(Response())
