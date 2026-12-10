@@ -24,3 +24,10 @@ A second image (if preselected and approved) is a second preplanned measurement,
 4. Only after separately approved implementation and activation could a subsequent agent propose autonomous dispatch inside the pinned limits. No portion of this draft authorizes a live request, download, trigger change, credential change or cost.
 
 Readouts remain in three layers: a valid retrieval, usable timing/WCS, and later, separately designed astronomical recovery. One image can establish the first two, not the third.
+
+## Offline feasibility evidence
+
+Run `python -I -m unittest discover -s tests -p test_proposed_sedna_envelope.py -v`.
+All 15 tests passed in each of 10 repetitions on Python 3.12.16; an audit hook additionally blocked network and subprocess use during verification. The in-memory payload boundary accepts exactly 40 MiB and rejects one excess byte; a local SQLite transaction serializes competing claims, permanently reserves the selected ceiling, preserves a failed outcome and blocks further attempts until the previous archive is marked verified. The test also rejects missing/revoked approval, wrong revision or key, redirect, expiry, unverified free quota and reduced aggregate or attempt budgets.
+
+The model is test-only. Approval, redirect, archive verification and cost evidence are synthetic inputs. Local SQLite transactions say nothing about durable admission across GitHub jobs; actual billing controls, revocation delivery, production runner/time/memory limits, wire bytes, and source availability are not verified here. No dispatch, reauthorization, live source request or workflow was performed. Before activation, a production design needs trusted evidence for these checks and separately approved integration.
