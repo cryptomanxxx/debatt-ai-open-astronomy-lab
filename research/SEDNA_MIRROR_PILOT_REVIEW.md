@@ -13,7 +13,7 @@ claim. This proposal is independent of the draft 14-day operating envelope.
   Sedna's predicted position on the active image rectangle. Use the hashed
   TESS-observer Horizons ephemeris preserved with experiment 001, not a new
   network lookup.
-- **Decision:** Strict FITS identity/integrity; reconcile explicit local UTC
+- **Decision:** Strict FITS identity/integrity; reconcile spacecraft UTC
   against numeric timing, check the archived ephemeris brackets the epoch,
   and require acceptable quality and a celestial WCS round trip within
   0.01 pixel. Missing, ambiguous or unusable timing, bounds, quality, or WCS
@@ -36,6 +36,28 @@ The accompanying Python adapter accepts a supplied one-shot input context
 and produces a bounded report. Offline tests exercise representative
 completed, inconclusive, and failed outcomes using synthetic FITS and
 the real archived ephemeris. No real exposure has been fetched.
+
+### SPOC timing and detector geometry (offline)
+
+[The SPOC FFI schema, Table 4](https://archive.stsci.edu/files/live/sites/mast/files/home/missions-and-data/active-missions/tess/_documents/EXP-TESS-ARC-ICD-TM-0014-Rev-F.pdf#page=23)
+documents barycentric BTJD endpoints and UTC calendar cards. Following
+[the documented FFI conversion](https://altuson.github.io/tess-asteroids/#time),
+subtract the signed CCD-reference `BARYCORR` before converting local TDB
+to UTC. Require agreement with both calendar endpoints within 2 s (a
+pilot consistency check, not an absolute timing calibration). Interpret
+unqualified calendar strings as UTC only under this documented SPOC
+convention. Use the resulting spacecraft-time midpoint for the archived
+spacecraft-observer ephemeris. Reject duplicate or conflicting timing cards.
+
+Use all four actual per-output column intervals and the science row interval
+in FITS 1-based inclusive coordinates. Do not count gaps, buffer or virtual
+pixels as active. This checks header geometry, not a per-pixel validity
+mask. Missing, conflicting or invalid bounds remain inconclusive.
+
+A synthetic two-image-extension fixture with TAN-SIP WCS exercises the
+SPOC path, including signed corrections, independent endpoint checks and
+the real archived ephemeris. This does not verify the exact exposure's
+header, calibration, quality or pixel content.
 
 **Before any live request:** Review the separate execution and archive
 integration: require owner-merged one-file admission on the exact approved
