@@ -264,6 +264,14 @@ def test_synthetic_spoc_fits_produces_report_only(tmp_path, monkeypatch, case, e
         assert "mapping" not in report["science"]
         if case == "wrong_sign":
             assert min(report["science"]["timing"]["endpoint_delta_seconds"]) > 600
+    # The same report bytes, not a stand-in JSON, survive the archive verifier.
+    from test_sedna_mirror_evidence import IDENTITY, _verify, _zip
+    from astronomy_lab import sedna_mirror_evidence as evidence
+    members = evidence.evidence_members(IDENTITY, supervisor_outcome="worker_returned", report=raw)
+    assert set(members) == {evidence.RECORD, evidence.REPORT}
+    assert members[evidence.REPORT] == raw
+    classification = "report_failed" if expected == "failed" else f"science_{expected}"
+    assert _verify(_zip(members)) == classification
     assert len(raw) <= report_only.REPORT_CAP
     assert len(fake.requests) == 1
     assert list(tmp_path.iterdir()) == []
