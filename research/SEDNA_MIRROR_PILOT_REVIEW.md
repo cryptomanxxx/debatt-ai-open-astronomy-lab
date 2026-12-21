@@ -66,3 +66,21 @@ archival including failures. Verify current runner and artifact cost
 constraints and the protected claim ruleset. Only then ask for explicit
 approval of the exact request and budget. A merge of this review PR cannot
 start a job that retrieves the image.
+
+### Report-only evidence handoff (offline)
+
+The pilot 007 verifier is not wired into Archive Manager. The offline handoff
+expects only `terminal.json` and, when available, the original `report.json`.
+It cross-checks the report digest and ZIP SHA-256 against the independently
+supplied run, attempt, workflow, request hash, revision and protected claim.
+The production receiver must obtain that identity via GitHub rather than
+trusting the worker or archive. It must also check repository, actor,
+trigger and artifact metadata and preserve the original ZIP without extracting
+or rebuilding it. Existing metadata and pilot 006 archive routes are unchanged.
+
+Worker reports distinguish failed transfer, failed validation/reporting, and
+inconclusive or completed science checks. A surviving supervisor may record
+an interruption without inventing a report. A missing artifact is unverified
+evidence, not a negative astronomy result or authorization to retry. The tests
+exercise the same synthetic SPOC FITS through this handoff. No workflow, queue
+request, download, upload or archival PR is initiated by the adapter.
